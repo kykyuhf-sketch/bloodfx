@@ -78,7 +78,10 @@ public final class Story {
     }
 
     static void stop(ServerPlayer player) {
-        if (Night.active(player)) Night.end(player, false);
+        if (Night.active(player)) {
+            Night.end(player, false);
+            return;
+        }
         int stage = data(player).getInt("nfStage");
         if (stage < 1 || stage > 3) return;
         removeBoss(player.getUUID());

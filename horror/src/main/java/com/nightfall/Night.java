@@ -334,8 +334,12 @@ public final class Night {
     @SubscribeEvent
     public static void death(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && active(player)) {
-            say(player, "Ніч забрала тебе. Напиши «ніч», щоб спробувати ще.", ChatFormatting.DARK_RED);
+            // losing the night does not kill for real, so the inventory is never scattered from the sky
+            event.setCanceled(true);
+            player.setHealth(player.getMaxHealth());
             end(player, false);
+            Net.send(player, Net.SCARE, 2);
+            say(player, "Ніч забрала тебе. Напиши «ніч», щоб спробувати ще.", ChatFormatting.DARK_RED);
         } else if (event.getEntity() instanceof Stalker stalker && !stalker.level().isClientSide) {
             for (var entry : RUNS.entrySet())
                 if (entry.getValue().stalker == stalker) {
