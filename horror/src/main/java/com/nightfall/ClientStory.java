@@ -1,9 +1,7 @@
 package com.nightfall;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.event.TickEvent;
@@ -60,17 +58,7 @@ public final class ClientStory {
     @SubscribeEvent
     public static void overlay(RenderGuiEvent.Post event) {
         if (scare <= 0) return;
-        GuiGraphics g = event.getGuiGraphics();
-        int w = g.guiWidth(), h = g.guiHeight();
-        float time = SCARE_TICKS - scare + event.getPartialTick();
-        int size = (int) (h * (0.9f + Math.min(time, 6) * 0.09f));
-        int shakeX = (int) (Math.sin(time * 7.3) * 7), shakeY = (int) (Math.cos(time * 9.1) * 7);
-        g.fill(0, 0, w, h, 0xF0000000);
-        g.blit(faceTexture(face), (w - size) / 2 + shakeX, (h - size) / 2 + shakeY, size, size, 0, 0, 64, 64, 64, 64);
-    }
-
-    static ResourceLocation faceTexture(int index) {
-        return new ResourceLocation(Nightfall.ID, "textures/gui/face_" + IDS[index] + ".png");
+        ScareRender.draw(event.getGuiGraphics(), IDS[face], SCARE_TICKS - scare + event.getPartialTick());
     }
 
     @SubscribeEvent

@@ -41,6 +41,7 @@ public final class Devour {
         monster = Minecraft.getInstance().getEntityModels()
             .bakeLayer(new ModelLayerLocation(new ResourceLocation(Nightfall.ID, name), "main"));
         left = LENGTH;
+        Scenery.capture();
     }
 
     static boolean playing() {
@@ -84,7 +85,7 @@ public final class Devour {
         float time = LENGTH - left + event.getPartialTick();
         g.pose().pushPose();
         g.pose().translate(0, 0, 500);
-        g.fill(0, 0, w, h, 0xFF040102);
+        g.fillGradient(0, 0, w, h, 0xFF03040A, 0xFF140A10);
         g.pose().popPose();
         g.flush();
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
@@ -105,6 +106,7 @@ public final class Devour {
             RenderSystem.enableDepthTest();
             Lighting.setupForEntityInInventory();
             MultiBufferSource.BufferSource buffers = g.bufferSource();
+            Scenery.render(buffers, pose, 48 + time * 0.4f);
             floor(buffers, pose);
             victim(mc.player, buffers, pose, time);
             monster(buffers, pose, phase, time);
@@ -125,11 +127,11 @@ public final class Devour {
 
     private static void floor(MultiBufferSource buffers, PoseStack pose) {
         VertexConsumer white = buffers.getBuffer(RenderType.entityCutoutNoCull(Draw.WHITE));
-        for (int x = -5; x < 5; x++)
-            for (int z = -6; z < 3; z++) {
-                int noise = Math.floorMod(x * 31 + z * 17, 5);
-                Draw.box(white, pose, x * 10 + 5, 25, z * 10 + 5, 9.8f, 2, 9.8f, 0x141012 + noise * 0x030202, LIGHT);
-            }
+        // only when there was nothing underfoot; normally the real blocks are the floor
+        if (Scenery.empty())
+            for (int x = -5; x < 5; x++)
+                for (int z = -6; z < 3; z++)
+                    Draw.box(white, pose, x * 10 + 5, 25, z * 10 + 5, 9.8f, 2, 9.8f, 0x141012, LIGHT);
         // layered pool and splashes
         for (int i = 0; i < 26; i++) {
             float a = i * 2.4f, r = i < 6 ? i : 8 + i % 7 * 2.6f;
