@@ -26,6 +26,8 @@ final class Gore {
         LIVING.clear();
         CORPSES.clear();
         DEBRIS.clear();
+        Blood.clear();
+        Guts.clear();
     }
 
     private record Hit(Part part, int i, int j, int k, double distance) {
@@ -73,6 +75,8 @@ final class Gore {
                     double dx = i - hit.i, dy = j - hit.j, dz = k - hit.k;
                     if (dx * dx + dy * dy + dz * dz > radius * radius) continue;
                     int index = part.index(i, j, k);
+                    // organs are not chipped away: they fall out whole once the wound is open
+                    if (part.mat[index] >= Part.BRAIN) continue;
                     if (--part.hp[index] > 0) continue;
                     int color = Cubes.color(part.mat[index], index);
                     part.mat[index] = Part.NONE;
@@ -83,8 +87,60 @@ final class Gore {
                         from, vel, (float) random(0.5)));
                 }
         blood(level, at, 14);
+        Blood.splash(at, look.scale(0.14), 22, 0.09);
+        Blood.splash(at, look.scale(-0.08), 12, 0.07);
         sound(level, at, "hit");
+        organs(level, body, part, eye, look);
         cutOff(level, body, part, eye, look);
+    }
+
+    /** Every organ that is visible through a big enough hole drops out of the body. */
+    private static void organs(ClientLevel level, Body body, Part part, Vec3 eye, Vec3 look) {
+        for (int material = Part.BRAIN; material <= Part.GUT; material++) {
+            int exposed = 0;
+            List<int[]> cells = new ArrayList<>();
+            for (int i = 0; i < part.w; i++)
+                for (int j = 0; j < part.h; j++)
+                    for (int k = 0; k < part.d; k++) {
+                        if (!part.solid(i, j, k) || part.mat[part.index(i, j, k)] != material) continue;
+                        cells.add(new int[] {i, j, k});
+                        for (int[] n : Cubes.NORMAL)
+                            if (!part.solid(i + n[0], j + n[1], k + n[2])) exposed++;
+                    }
+            if (cells.isEmpty() || exposed < Math.min(5, cells.size())) continue;
+            Matrix4f matrix = body.toWorld(eye).mul(part.matrix());
+            List<Vec3> points = new ArrayList<>();
+            Vec3 center = Vec3.ZERO;
+            float x = 0, y = 0, z = 0;
+            for (int[] c : cells) {
+                Vec3 p = Body.point(matrix, c[0] + 0.5f, c[1] + 0.5f, c[2] + 0.5f, eye);
+                points.add(p);
+                center = center.add(p);
+                x += c[0] + 0.5f;
+                y += c[1] + 0.5f;
+                z += c[2] + 0.5f;
+                part.mat[part.index(c[0], c[1], c[2])] = Part.NONE;
+                part.alive--;
+            }
+            int count = cells.size();
+            center = center.scale(1.0 / count);
+            Vec3 push = look.scale(-0.07);
+            if (material == Part.GUT) {
+                Guts.spill(body, part, x / count, y / count, z / count, look.scale(-1));
+            } else {
+                List<Debris.Cube> cubes = new ArrayList<>();
+                for (int n = 0; n < count; n++) {
+                    Vec3 o = points.get(n).subtract(center);
+                    cubes.add(new Debris.Cube((float) o.x, (float) o.y, (float) o.z, Cubes.color(material, n)));
+                }
+                Debris organ = new Debris(cubes, body.scale / 16f, Cubes.WHITE, center,
+                    new Vec3(push.x + random(0.03), 0.08, push.z + random(0.03)), (float) random(0.15));
+                organ.wet = true;
+                add(organ);
+            }
+            Blood.splash(center, push, 30, 0.08);
+            sound(level, center, "sever");
+        }
     }
 
     /** Anything no longer connected to the joint falls off as one piece. */
@@ -139,6 +195,9 @@ final class Gore {
         add(new Debris(cubes, body.scale / 16f, Cubes.WHITE, center,
             new Vec3(look.x * 0.1 + random(0.05), 0.15, look.z * 0.1 + random(0.05)), (float) random(0.2)));
         blood(level, center, 30);
+        Blood.splash(center, look.scale(0.1), 50, 0.12);
+        int top = part.kind == Part.HEAD ? 0 : part.h - 1;
+        Blood.spurt(body, part, part.w / 2f, top + 0.5f, part.d / 2f);
         sound(level, center, "sever");
     }
 
@@ -156,11 +215,18 @@ final class Gore {
                 else part.rx = 0;
                 part.ry = 0;
             }
-            if (before < 1f && body.fall >= 1f) sound(level, body.pos, "thud");
+            if (before < 1f && body.fall >= 1f) {
+                sound(level, body.pos, "thud");
+                Vec3 chest = Body.point(body.toWorld(body.pos), 0, 18, 0, body.pos);
+                Blood.pool(level, chest, 1.2f + RANDOM.nextFloat() * 0.8f);
+                Blood.splash(chest, Vec3.ZERO, 25, 0.1);
+            }
         }
         CORPSES.removeIf(b -> b.age > 2400);
         DEBRIS.forEach(d -> d.tick(level));
         DEBRIS.removeIf(d -> d.age > 1200);
+        Guts.tick(level);
+        Blood.tick(level);
     }
 
     private static void add(Debris debris) {

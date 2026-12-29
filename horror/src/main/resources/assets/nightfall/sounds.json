@@ -1,0 +1,32 @@
+{
+ "stalker_ambient": {
+  "sounds": [
+   "nightfall:stalker_ambient"
+  ]
+ },
+ "crawler_ambient": {
+  "sounds": [
+   "nightfall:crawler_ambient"
+  ]
+ },
+ "wraith_ambient": {
+  "sounds": [
+   "nightfall:wraith_ambient"
+  ]
+ },
+ "hurt": {
+  "sounds": [
+   "nightfall:hurt"
+  ]
+ },
+ "death": {
+  "sounds": [
+   "nightfall:death"
+  ]
+ },
+ "heartbeat": {
+  "sounds": [
+   "nightfall:heartbeat"
+  ]
+ }
+}

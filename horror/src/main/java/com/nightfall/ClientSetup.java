@@ -1,0 +1,67 @@
+package com.nightfall;
+
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.layers.EyesLayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.RegistryObject;
+import java.util.function.Supplier;
+
+@Mod.EventBusSubscriber(modid = Nightfall.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class ClientSetup {
+    private static ModelLayerLocation layer(String name) {
+        return new ModelLayerLocation(new ResourceLocation(Nightfall.ID, name), "main");
+    }
+
+    @SubscribeEvent
+    public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        define(event, "stalker", Meshes::stalker);
+        define(event, "crawler", Meshes::crawler);
+        define(event, "wraith", Meshes::wraith);
+    }
+
+    private static void define(EntityRenderersEvent.RegisterLayerDefinitions event, String name, Supplier<LayerDefinition> mesh) {
+        event.registerLayerDefinition(layer(name), mesh);
+    }
+
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        renderer(event, Nightfall.STALKER, "stalker", 0.5f);
+        renderer(event, Nightfall.CRAWLER, "crawler", 0.8f);
+        renderer(event, Nightfall.WRAITH, "wraith", 0.3f);
+    }
+
+    private static <T extends Horror> void renderer(EntityRenderersEvent.RegisterRenderers event,
+                                                    RegistryObject<EntityType<T>> type, String name, float shadow) {
+        event.registerEntityRenderer(type.get(), context -> new Renderer<T>(context, name, shadow));
+    }
+
+    private static final class Renderer<T extends Horror> extends MobRenderer<T, HorrorModel<T>> {
+        private final ResourceLocation texture;
+
+        Renderer(EntityRendererProvider.Context context, String name, float shadow) {
+            super(context, new HorrorModel<T>(context.bakeLayer(layer(name))), shadow);
+            texture = new ResourceLocation(Nightfall.ID, "textures/entity/" + name + ".png");
+            RenderType eyes = RenderType.eyes(new ResourceLocation(Nightfall.ID, "textures/entity/" + name + "_eyes.png"));
+            addLayer(new EyesLayer<T, HorrorModel<T>>(this) {
+                @Override
+                public RenderType renderType() {
+                    return eyes;
+                }
+            });
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(T entity) {
+            return texture;
+        }
+    }
+}

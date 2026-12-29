@@ -190,6 +190,8 @@ public final class ClientEvents {
                         c.color(), 0.5f, 0.5f, light, OverlayTexture.NO_OVERLAY);
             pose.popPose();
         }
+        Guts.render(mc.level, pose, buffers, camera);
+        Blood.render(mc.level, pose, buffers, camera, partial);
         buffers.endBatch();
     }
 }
