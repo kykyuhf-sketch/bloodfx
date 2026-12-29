@@ -31,13 +31,13 @@ public final class Limbs {
         return Story.data(player).getInt("nfLimbs");
     }
 
-    /** Tears off a random remaining limb. False when there was nothing left. */
-    static boolean tear(ServerPlayer player) {
+    /** Tears off a random remaining limb and returns it, or 0 when there was nothing left. */
+    static int tear(ServerPlayer player) {
         int mask = mask(player);
         List<Integer> left = new ArrayList<>();
         for (int bit = 1; bit <= 8; bit <<= 1)
             if ((mask & bit) == 0) left.add(bit);
-        if (left.isEmpty()) return false;
+        if (left.isEmpty()) return 0;
         int bit = left.get(player.getRandom().nextInt(left.size()));
         set(player, mask | bit);
         if (bit == LEFT_ARM) {
@@ -47,7 +47,7 @@ public final class Limbs {
                 player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
             }
         }
-        return true;
+        return bit;
     }
 
     static void set(ServerPlayer player, int mask) {

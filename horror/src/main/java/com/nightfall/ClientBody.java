@@ -34,7 +34,7 @@ public final class ClientBody {
         LIMBS.put(value >> 4, value & 15);
     }
 
-    private static int mask(Player player) {
+    static int mask(Player player) {
         return player == null ? 0 : LIMBS.getOrDefault(player.getId(), 0);
     }
 

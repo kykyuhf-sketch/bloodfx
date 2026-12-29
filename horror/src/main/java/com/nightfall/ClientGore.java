@@ -3,7 +3,11 @@ package com.nightfall;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import com.mojang.math.Axis;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -31,7 +35,7 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = Nightfall.ID, value = Dist.CLIENT)
 public final class ClientGore {
     private static final RandomSource RANDOM = RandomSource.create();
-    private static final ResourceLocation WHITE = new ResourceLocation("textures/misc/white.png");
+    private static final ResourceLocation WHITE = Draw.WHITE;
     private static final int LIFE = 2400;
 
     private static final class Decal {
@@ -46,6 +50,12 @@ public final class ClientGore {
         float size;
         int color, age;
         boolean organ, resting;
+        float[][] shape;
+        /** 0..3 for a torn-off limb, otherwise -1. */
+        int limb = -1;
+        ResourceLocation skin;
+        boolean slim;
+        float yaw, spin;
     }
 
     private static final List<Decal> DECALS = new ArrayList<>();
@@ -55,26 +65,34 @@ public final class ClientGore {
         return (RANDOM.nextDouble() - 0.5) * 2 * amount;
     }
 
-    /** kind: 0 = a limb, 1 = the head and the insides, 2 = a dying boss. */
+    /** kind: 1 = the head and the insides, 2 = a dying boss, 4..7 = a torn-off limb. */
     static void spawn(int entityId, int kind) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ClientConfig.GORE.get()) return;
         Entity entity = mc.level.getEntity(entityId);
         if (entity == null) return;
         Vec3 at = entity.position().add(0, 1.0, 0);
-        for (int i = 0; i < (kind == 0 ? 120 : 220); i++) bit(at, 0.025f + RANDOM.nextFloat() * 0.03f, 0x7A0408, 0.22, false);
-        decal(mc.level, at, kind == 0 ? 2.0f : 3.2f, 3);
+        for (int i = 0; i < (kind >= 4 ? 140 : 220); i++) bit(at, 0.025f + RANDOM.nextFloat() * 0.03f, 0x7A0408, 0.22, false);
+        decal(mc.level, at, kind >= 4 ? 2.2f : 3.2f, 3);
         for (int i = 0; i < 6; i++) decal(mc.level, at.add(random(1.6), 0, random(1.6)), 0.6f + RANDOM.nextFloat(), i % 3);
-        if (kind == 0) {
-            for (int i = 0; i < 4; i++) bit(at, 0.11f, i == 0 ? 0xE6DFC8 : 0x8E1018, 0.14, true);
+        if (kind >= 4 && entity instanceof AbstractClientPlayer player) {
+            Bit limb = bit(at, 0.25f, 0, 0.16, true);
+            limb.limb = kind - 4;
+            limb.skin = player.getSkinTextureLocation();
+            limb.slim = player.getModelName().equals("slim");
+            limb.yaw = RANDOM.nextFloat() * 6.28f;
+            for (int i = 0; i < 3; i++) bit(at, 0.07f, 0x8E1018, 0.12, true);
         } else {
-            int[] colors = {0x8E0A14, 0xC9707A, 0xC9707A, 0x5E2018, 0xC78A6E, 0xE6DFC8, 0xE6DFC8};
-            for (int color : colors) bit(at, 0.2f, color, 0.16, true);
+            for (int i = 0; i < 7; i++) {
+                Bit organ = bit(at, 0.22f, 0x8E1018, 0.16, true);
+                organ.shape = i < 4 ? Draw.ORGANS[i % 3] : Draw.BONE;
+                organ.yaw = RANDOM.nextFloat() * 6.28f;
+            }
             for (int i = 0; i < 24; i++) bit(at, 0.1f, i % 3 == 0 ? 0xA84450 : 0xD4747E, 0.09, true);
         }
     }
 
-    private static void bit(Vec3 at, float size, int color, double speed, boolean organ) {
+    private static Bit bit(Vec3 at, float size, int color, double speed, boolean organ) {
         if (BITS.size() > 600) BITS.remove(0);
         Bit b = new Bit();
         b.pos = b.old = at;
@@ -83,6 +101,7 @@ public final class ClientGore {
         b.color = color;
         b.organ = organ;
         BITS.add(b);
+        return b;
     }
 
     private static BlockHitResult clip(ClientLevel level, Vec3 from, Vec3 to) {
@@ -116,6 +135,7 @@ public final class ClientGore {
                 continue;
             }
             b.vel = b.vel.add(0, -0.045, 0).scale(0.97);
+            b.spin += 0.45f;
             BlockHitResult hit = clip(mc.level, b.pos, b.pos.add(b.vel));
             if (hit == null) {
                 b.pos = b.pos.add(b.vel);
@@ -168,29 +188,33 @@ public final class ClientGore {
                 vertex(out, m, n, c.add(u).subtract(v), 1, 0, red << 16 | 0x0303, alpha, light);
             }
         }
-        VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
         for (Bit b : BITS) {
             Vec3 c = b.old.lerp(b.pos, event.getPartialTick()).subtract(camera);
             int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(b.pos.add(0, 0.1, 0)));
-            cube(out, m, n, c.add(0, b.size / 2, 0), b.size / 2, b.color, light);
-        }
-        buffers.endBatch();
-    }
-
-    private static void cube(VertexConsumer out, Matrix4f m, Matrix3f n, Vec3 c, float r, int color, int light) {
-        for (int axis = 0; axis < 3; axis++)
-            for (int sign = -1; sign <= 1; sign += 2) {
-                float shade = axis == 1 ? (sign > 0 ? 1f : 0.55f) : axis == 0 ? 0.75f : 0.85f;
-                int shaded = (int) ((color >> 16 & 255) * shade) << 16 | (int) ((color >> 8 & 255) * shade) << 8
-                    | (int) ((color & 255) * shade);
-                for (int[] k : new int[][] {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {
-                    double[] p = new double[3];
-                    p[axis] = sign * r;
-                    p[(axis + 1) % 3] = k[0] * r;
-                    p[(axis + 2) % 3] = k[1] * r;
-                    vertex(out, m, n, c.add(p[0], p[1], p[2]), 0.5f, 0.5f, shaded, 255, light);
+            pose.pushPose();
+            // lift limbs and organs so that they lie on the floor, not in it
+            double lift = b.limb >= 0 ? 0.13 : b.shape != null ? 0.11 : b.size / 2;
+            pose.translate(c.x, c.y + lift, c.z);
+            pose.mulPose(Axis.YP.rotation(b.yaw));
+            if (b.limb >= 0) {
+                pose.mulPose(Axis.XP.rotation(b.resting ? (float) Math.PI / 2 : b.spin));
+                String[] parts = {"right_arm", "left_arm", "right_leg", "left_leg"};
+                ModelPart model = mc.getEntityModels().bakeLayer(b.slim ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER);
+                Draw.limb(model.getChild(parts[b.limb]), b.limb < 2,
+                    buffers.getBuffer(RenderType.entityCutoutNoCull(b.skin)), pose, light);
+                Draw.stump(buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), pose, light);
+            } else {
+                VertexConsumer white = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+                if (b.shape != null) {
+                    if (!b.resting) pose.mulPose(Axis.XP.rotation(b.spin));
+                    Draw.shape(white, pose, b.shape, 1f, light);
+                } else {
+                    Draw.box(white, pose, 0, 0, 0, b.size * 16, b.size * 16, b.size * 16, b.color, light);
                 }
             }
+            pose.popPose();
+        }
+        buffers.endBatch();
     }
 
     private static void vertex(VertexConsumer out, Matrix4f m, Matrix3f n, Vec3 p, float u, float v,

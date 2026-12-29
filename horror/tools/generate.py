@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 ASSETS = os.path.join(ROOT, 'src/main/resources/assets/nightfall')
 JAVA = os.path.join(ROOT, 'src/main/java/com/nightfall')
-TEX = 128
+TEX = 256
 rng = np.random.default_rng(13)
 
 
@@ -34,7 +34,24 @@ def stalker():
     p.append(part('head', 'body', (0, -18, -1), [
         box(-4, -8, -4, 8, 7, 7, 'skull'),
         box(-2, -5, -10, 4, 4, 6, 'skull'),
-        box(-2, -1, -9, 4, 2, 6, 'jaw')], rot=(-0.18, 0, 0)))
+        box(-4, -9, -5, 3, 1, 2, 'bone'), box(1, -9, -5, 3, 1, 2, 'bone'),
+        box(-2, -1, -10, 1, 2, 1, 'tooth'), box(1, -1, -10, 1, 2, 1, 'tooth'),
+        box(-2, -1, -7, 1, 1, 1, 'tooth'), box(1, -1, -7, 1, 1, 1, 'tooth')], rot=(-0.18, 0, 0)))
+    p.append(part('jaw', 'head', (0, -1, -3), [
+        box(-2, 0, -7, 4, 2, 7, 'jaw'),
+        box(-2, -1, -7, 1, 1, 1, 'tooth'), box(1, -1, -7, 1, 1, 1, 'tooth'), box(-1, -1, -5, 1, 1, 1, 'tooth'),
+        box(-2, -1, -3, 1, 1, 1, 'tooth'), box(1, -1, -3, 1, 1, 1, 'tooth'),
+        box(-1, 2, -5, 2, 1, 4, 'flesh')], rot=(0.3, 0, 0)))
+    for i in range(6):
+        p.append(part(f'spine{i}', 'body', (0, -17 + i * 3, 2), [box(-1, 0, 0, 2, 2, 2, 'bone'), box(-0.5, 0, 2, 1, 1, 2, 'antler')],
+                      rot=(-0.35, 0, 0)))
+    for side, sx in (('r', -1), ('l', 1)):
+        for n, (dx, tilt) in enumerate(((5, 0.3), (7, 0.7))):
+            p.append(part(f'spike_{side}{n}', 'body', (sx * dx, -18, 0), [box(-0.5, -5 + n, -0.5, 1, 5 - n, 1, 'bone')],
+                          rot=(-0.2, 0, sx * tilt)))
+    for i, (x, ln) in enumerate(((-2, 6), (1, 9))):
+        p.append(part(f'entrail{i}', 'body', (x, -7, -2), [box(-0.5, 0, -0.5, 1, ln, 1, 'gut'), box(-1, ln - 1, -1, 2, 2, 1, 'gut')],
+                      rot=(-0.15, 0, x * 0.05)))
     for side, sx in (('r', -1), ('l', 1)):
         a = 'antler_' + side
         p.append(part(a, 'head', (sx * 3, -7, 0), [box(-1, -10, -1, 2, 10, 2, 'antler')], rot=(-0.25, 0, sx * 0.55)))
@@ -46,7 +63,9 @@ def stalker():
             box(-1, 0, -1, 2, 16, 2, 'skin')], rot=(-0.35, 0, 0)))
         for n, dx in enumerate((-1.5, 0, 1.5)):
             p.append(part(f'claw_{side}{n}', 'fore_' + side, (dx, 16, 0), [
-                box(-0.5, 0, -0.5, 1, 7, 1, 'claw')], rot=(-0.3, 0, -dx * 0.12)))
+                box(-0.5, 0, -0.5, 1, 6, 1, 'skin')], rot=(-0.2, 0, -dx * 0.14)))
+            p.append(part(f'tip_{side}{n}', f'claw_{side}{n}', (0, 6, 0), [
+                box(-0.5, 0, -0.5, 1, 5, 1, 'claw')], rot=(-0.55, 0, 0)))
         p.append(part('leg_' + side, 'root', (sx * 2.5, 1, 0), [box(-1.5, 0, -1.5, 3, 12, 3, 'skin')], rot=(-0.2, 0, 0)))
         p.append(part('shin_' + side, 'leg_' + side, (0, 11, 0), [
             box(-1, 0, -1, 2, 12, 2, 'skin'), box(-1.5, 11, -4, 3, 1, 5, 'claw')], rot=(0.3, 0, 0)))
@@ -62,7 +81,15 @@ def crawler():
         box(-3, 3, -5, 6, 1, 7, 'flesh')])]
     p.append(part('head', 'body', (0, -1, -7), [
         box(-4, -4, -7, 8, 7, 7, 'face_down'),
-        box(-3, -6, -6, 6, 2, 5, 'jaw')], rot=(0, 0, 0.2)))
+        box(-3, -5, -7, 1, 1, 1, 'tooth'), box(-1, -5, -7, 1, 2, 1, 'tooth'), box(2, -5, -7, 1, 1, 1, 'tooth'),
+        box(-5, -2, -5, 1, 2, 2, 'bone'), box(4, -2, -5, 1, 2, 2, 'bone')], rot=(0, 0, 0.2)))
+    p.append(part('jaw', 'head', (0, -4, -1), [
+        box(-3, -2, -5, 6, 2, 5, 'jaw'),
+        box(-3, 0, -5, 1, 1, 1, 'tooth'), box(-1, 0, -5, 1, 2, 1, 'tooth'), box(1, 0, -5, 1, 1, 1, 'tooth'),
+        box(2, 0, -3, 1, 1, 1, 'tooth'), box(-3, 0, -3, 1, 1, 1, 'tooth'),
+        box(-1, -3, -4, 2, 1, 6, 'flesh')], rot=(-0.3, 0, 0)))
+    for i in range(7):
+        p.append(part(f'spike{i}', 'body', (0, -3, -5 + i * 2.2), [box(-0.5, -3 - i % 2, -0.5, 1, 3 + i % 2, 1, 'bone')], rot=(-0.5, 0, 0)))
     for side, sx in (('r', -1), ('l', 1)):
         for n, (z, yaw) in enumerate(((-5, 0.55), (0, 0.0), (7, -0.6))):
             u = f'limb_{side}{n}'
@@ -86,6 +113,15 @@ def wraith():
         box(-4, -7, -2, 1, 8, 6, 'cloth'), box(3, -7, -2, 1, 8, 6, 'cloth'),
         box(-3, -7, 2, 6, 10, 2, 'cloth'),
         box(-3, -6, -4, 1, 9, 1, 'hair'), box(2, -6, -4, 1, 12, 1, 'hair')], rot=(0.15, 0, 0.12)))
+    p.append(part('jaw', 'head', (0, -1, 0), [
+        box(-2, 0, -4, 4, 2, 4, 'pale'), box(-2, -1, -4, 1, 1, 1, 'tooth'), box(1, -1, -4, 1, 1, 1, 'tooth')], rot=(0.35, 0, 0)))
+    for i in range(7):
+        p.append(part(f'crown{i}', 'head', (-3 + i, -9, -1), [box(-0.5, -3 - (i % 3), -0.5, 1, 3 + (i % 3), 1, 'antler')],
+                      rot=(-0.2, 0, (i - 3) * 0.14)))
+    for i, y in enumerate((-5, -3, -1)):
+        p.append(part(f'rib{i}', 'body', (0, y, -4), [box(-4, 0, 0, 3, 1, 1, 'bone'), box(1, 0, 0, 3, 1, 1, 'bone')]))
+    for i, (x, z, ln) in enumerate(((-4, 0, 17), (4, 0, 15), (0, 2, 19))):
+        p.append(part(f'veil{i}', 'body', (x, -6, z + 2), [box(-2, 0, 0, 4, ln, 1, 'rag')], rot=(0.15, 0, -x * 0.02)))
     for side, sx in (('r', -1), ('l', 1)):
         p.append(part('arm_' + side, 'body', (sx * 6, -6, 0), [box(-1.5, -1, -1.5, 3, 11, 3, 'cloth')], rot=(-1.0, 0, -sx * 0.15)))
         p.append(part('fore_' + side, 'arm_' + side, (0, 10, 0), [box(-1, 0, -1, 2, 9, 2, 'pale')], rot=(-0.3, 0, 0)))
@@ -97,12 +133,17 @@ def wraith():
 
 def hybrid():
     """The stalker's frame and antlers, the mourner's face and rags, the crawler's extra limbs."""
-    p = [q for q in stalker() if not q['name'].startswith(('head', 'antler'))]
+    p = [q for q in stalker() if q['parent'] != 'head' and q['name'] not in ('head', 'jaw') and not q['name'].startswith('antler')]
     p.append(part('head', 'body', (0, -18, -1), [
         box(-3, -8, -4, 6, 8, 6, 'face'),
         box(-4, -10, -4, 8, 2, 8, 'skull'),
-        box(-3, -1, -5, 6, 3, 5, 'jaw'),
+        box(-3, -2, -5, 1, 2, 1, 'tooth'), box(-1, -2, -5, 1, 1, 1, 'tooth'), box(2, -2, -5, 1, 2, 1, 'tooth'),
         box(-4, -8, -1, 1, 12, 3, 'hair'), box(3, -8, -1, 1, 12, 3, 'hair')], rot=(-0.18, 0, 0)))
+    p.append(part('jaw', 'head', (0, -1, 0), [
+        box(-3, 0, -6, 6, 3, 6, 'jaw'),
+        box(-3, -2, -6, 1, 2, 1, 'tooth'), box(-1, -1, -6, 1, 1, 1, 'tooth'), box(2, -2, -6, 1, 2, 1, 'tooth'),
+        box(-3, -1, -3, 1, 1, 1, 'tooth'), box(2, -1, -3, 1, 1, 1, 'tooth'),
+        box(-1, 3, -5, 2, 2, 4, 'flesh')], rot=(0.45, 0, 0)))
     for q in stalker():
         if q['name'].startswith('antler'):
             p.append(q)
@@ -119,12 +160,12 @@ def hybrid():
 
 
 MONSTERS = {'stalker': stalker, 'crawler': crawler, 'wraith': wraith, 'hybrid': hybrid}
-SIZES = {'hybrid': 256}
+SIZES = {}
 
 COLORS = {'skin': (116, 108, 100), 'bone': (196, 186, 160), 'skull': (208, 198, 172), 'jaw': (176, 162, 138),
           'antler': (92, 74, 56), 'claw': (38, 30, 28), 'flesh': (104, 20, 22), 'cloth': (34, 30, 36),
           'rag': (28, 25, 30), 'hair': (12, 10, 12), 'pale': (172, 176, 170), 'face': (180, 182, 176),
-          'face_down': (138, 124, 114)}
+          'face_down': (138, 124, 114), 'tooth': (224, 216, 186), 'gut': (178, 88, 98)}
 
 
 def faces(u, v, w, h, d):
@@ -173,6 +214,11 @@ def paint(parts, size):
                         if mat == 'rag' and j > fh - 4 and rng.random() < 0.45:
                             continue
                         dot(fx + i, fy + j, tuple(np.clip(c, 0, 255).astype(int)))
+                if mat == 'skin' and fw > 1 and fh > 5 and rng.random() < 0.6:
+                    x = fx + int(rng.integers(0, fw))
+                    for j in range(int(rng.integers(0, fh // 2)), fh):
+                        dot(x, fy + j, (78, 46, 62))
+                        x = int(np.clip(x + rng.integers(-1, 2), fx, fx + fw - 1))
                 if mat in ('skull', 'bone') and fw > 3:
                     x, y = fx + rng.integers(1, fw - 1), fy
                     for _ in range(fh):
@@ -505,6 +551,7 @@ def main():
 
     faces_art()
     gore_art()
+    Image.new('RGBA', (8, 8), (255, 255, 255, 255)).save(os.path.join(ASSETS, 'textures/white.png'))
     names = sounds()
     write_json('assets/nightfall/sounds.json', {n: {'sounds': [f'nightfall:{n}']} for n in names})
     titles = {'stalker': ('Stalker', 'Сталкер'), 'crawler': ('Crawler', 'Повзун'), 'wraith': ('Mourner', 'Плакальниця'),

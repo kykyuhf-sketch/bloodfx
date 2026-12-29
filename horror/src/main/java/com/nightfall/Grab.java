@@ -109,7 +109,7 @@ public final class Grab {
             SoundSource.HOSTILE, 0.8f, 1.6f);
         // two limbs gone already: this time it takes the head
         if (Integer.bitCount(Limbs.mask(player)) >= 2) {
-            hold.devour = 150;
+            hold.devour = 190;
             player.setInvulnerable(true);
             Net.send(player, Net.GRAB, -1);
             Net.send(player, Net.CUTSCENE, stalker instanceof Hybrid ? 3 : 2);
@@ -118,8 +118,9 @@ public final class Grab {
         }
         release(player, hold);
         stalker.stun(60);
-        Limbs.tear(player);
-        Net.tracking(player, Net.GORE, player.getId() << 4);
+        int torn = Limbs.tear(player);
+        // kinds 4..7 name the limb, so the right one falls to the floor
+        Net.tracking(player, Net.GORE, player.getId() << 4 | 4 + Integer.numberOfTrailingZeros(torn));
         player.hurt(player.damageSources().mobAttack(stalker), 5f);
     }
 

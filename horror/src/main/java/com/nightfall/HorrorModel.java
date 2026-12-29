@@ -29,6 +29,10 @@ class HorrorModel<T extends Horror> extends HierarchicalModel<T> {
         if (t < 8) head.zRot += Mth.sin(t * 2.4f) * 0.35f;
         float attack = Mth.sin(attackTime * Mth.PI);
         float step = swing * 0.66f;
+        // the jaws chatter, and gape when attacking
+        float gape = Math.max(0, Mth.sin(age * 0.23f + entity.getId())) * 0.22f + attack * 0.8f;
+        ModelPart jaw = head.getChild("jaw");
+        jaw.xRot += entity instanceof Crawler ? -gape : gape;
         if (entity instanceof Stalker) {
             body.xRot += Mth.sin(age * 0.05f) * 0.04f + amount * 0.25f;
             for (int side = -1; side <= 1; side += 2) {
