@@ -214,10 +214,10 @@ def paint(parts, size):
                         if mat == 'rag' and j > fh - 4 and rng.random() < 0.45:
                             continue
                         dot(fx + i, fy + j, tuple(np.clip(c, 0, 255).astype(int)))
-                if mat == 'skin' and fw > 1 and fh > 5 and rng.random() < 0.6:
+                if mat == 'skin' and fw > 1 and fh > 5 and rng.random() < 0.25:
                     x = fx + int(rng.integers(0, fw))
                     for j in range(int(rng.integers(0, fh // 2)), fh):
-                        dot(x, fy + j, (78, 46, 62))
+                        dot(x, fy + j, (84, 62, 66))
                         x = int(np.clip(x + rng.integers(-1, 2), fx, fx + fw - 1))
                 if mat in ('skull', 'bone') and fw > 3:
                     x, y = fx + rng.integers(1, fw - 1), fy
