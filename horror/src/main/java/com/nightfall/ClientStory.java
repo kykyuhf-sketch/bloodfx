@@ -25,6 +25,9 @@ public final class ClientStory {
         if (type == Net.PROGRESS) stage = value;
         else if (type == Net.NOTE) note = value;
         else if (type == Net.MENU) menu = true;
+        else if (type == Net.LIMBS) ClientBody.limbs(value);
+        else if (type == Net.GRAB) ClientBody.presses = value;
+        else if (type == Net.NIGHT) ClientBody.night = value;
         else if (type == Net.SCARE && ClientConfig.SCREAMERS.get() && value >= 0 && value < IDS.length) {
             face = value;
             scare = SCARE_TICKS;

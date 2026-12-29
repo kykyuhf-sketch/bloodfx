@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 /** Characters with live 3D models, the story, found notes and the settings. */
 class MenuScreen extends Screen {
-    private static final int CHARACTERS = 0, STORY = 1, NOTES = 2;
+    private static final int CHARACTERS = 0, STORY = 1, NOTES = 2, SURVIVE = 3;
     private int tab = CHARACTERS, selected;
     private final LivingEntity[] models = new LivingEntity[3];
 
@@ -34,9 +34,15 @@ class MenuScreen extends Screen {
         for (int i = 0; i < 3; i++)
             if (models[i] == null) models[i] = (LivingEntity) types[i].create(minecraft.level);
         int left = width / 2 - 150;
-        button("Персонажі", left, 22, 96, () -> show(CHARACTERS));
-        button("Сюжет", left + 102, 22, 96, () -> show(STORY));
-        button("Записки", left + 204, 22, 96, () -> show(NOTES));
+        button("Персонажі", left, 22, 72, () -> show(CHARACTERS));
+        button("Сюжет", left + 76, 22, 72, () -> show(STORY));
+        button("Записки", left + 152, 22, 72, () -> show(NOTES));
+        button("Виживання", left + 228, 22, 72, () -> show(SURVIVE));
+        if (tab == SURVIVE)
+            button("Пережити ніч", width / 2 - 75, height - 54, 150, () -> {
+                minecraft.player.connection.sendChat("ніч");
+                onClose();
+            });
         if (tab == CHARACTERS)
             for (int i = 0; i < 3; i++) {
                 int n = i;
@@ -94,6 +100,16 @@ class MenuScreen extends Screen {
                     ClientStory.stage == i + 1 ? 0x55CCFF : 0x999999);
                 y += 12;
             }
+        } else if (tab == SURVIVE) {
+            int y = 50;
+            for (String tip : new String[] {
+                    "Сталкер завмирає, поки на нього дивишся. Не повертайся спиною.",
+                    "Схопив: 15 разів ENTER за 8 секунд, інакше відірве кінцівку.",
+                    "Повзун лазить по стінах: бий його, коли він стрибає.",
+                    "Плакальниця насилає темряву: тримай дистанцію між ударами.",
+                    "Ніч: стукіт = зачини ті двері, пішов = відчини. Двері їдять енергію.",
+                    "О 06:00 Сталкер стає смертним. Убий його."})
+                y = text(g, "• " + tip, left + 8, y, 284, 0xCCCCCC) + 2;
         } else if (ClientStory.stage == 0) {
             g.drawCenteredString(font, "Записок ще немає", width / 2, 60, 0x999999);
         }

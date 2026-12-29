@@ -34,14 +34,14 @@ import java.util.UUID;
 /** The quest: stage 0 = not started, 1..3 = chapters, 4 = finished. */
 @Mod.EventBusSubscriber(modid = Nightfall.ID)
 public final class Story {
-    private static final String OWNER = "nightfallOwner";
+    static final String OWNER = "nightfallOwner";
 
     private record Boss(Horror entity, ServerBossEvent bar) {
     }
 
     private static final Map<UUID, Boss> BOSSES = new HashMap<>();
 
-    private static CompoundTag data(Player player) {
+    static CompoundTag data(Player player) {
         CompoundTag root = player.getPersistentData();
         CompoundTag saved = root.getCompound(Player.PERSISTED_NBT_TAG);
         root.put(Player.PERSISTED_NBT_TAG, saved);
@@ -62,18 +62,33 @@ public final class Story {
             start(player);
         } else if (text.equals("меню")) {
             event.setCanceled(true);
-            Net.send(player, Net.PROGRESS, stage);
-            Net.send(player, Net.MENU, 0);
-        } else if (text.equals("стоп") && stage >= 1 && stage <= 3) {
+            menu(player);
+        } else if (text.equals("ніч")) {
             event.setCanceled(true);
-            removeBoss(player.getUUID());
-            data(player).putInt("nfStage", 0);
-            Net.send(player, Net.PROGRESS, 0);
-            say(player, "Сюжет зупинено. Напишіть «ад», щоб почати знову.", ChatFormatting.GRAY);
+            Night.start(player);
+        } else if (text.equals("стоп") && (Night.active(player) || stage >= 1 && stage <= 3)) {
+            event.setCanceled(true);
+            stop(player);
         }
     }
 
-    private static void start(ServerPlayer player) {
+    static void menu(ServerPlayer player) {
+        Net.send(player, Net.PROGRESS, data(player).getInt("nfStage"));
+        Net.send(player, Net.MENU, 0);
+    }
+
+    static void stop(ServerPlayer player) {
+        if (Night.active(player)) Night.end(player, false);
+        int stage = data(player).getInt("nfStage");
+        if (stage < 1 || stage > 3) return;
+        removeBoss(player.getUUID());
+        data(player).putInt("nfStage", 0);
+        Net.send(player, Net.PROGRESS, 0);
+        say(player, "Сюжет зупинено. Напишіть «ад», щоб почати знову.", ChatFormatting.GRAY);
+    }
+
+    static void start(ServerPlayer player) {
+        if (Night.active(player)) return;
         int stage = data(player).getInt("nfStage");
         if (stage >= 1 && stage <= 3) {
             say(player, "Сюжет уже триває: " + Lore.PLACES[stage - 1] + ". Щоб перервати, напишіть «стоп».", ChatFormatting.GRAY);
@@ -111,7 +126,7 @@ public final class Story {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
         CompoundTag tag = data(player);
         int stage = tag.getInt("nfStage");
-        if (stage < 1 || stage > 3 || !player.isAlive() || player.level().dimension() != Level.OVERWORLD) {
+        if (stage < 1 || stage > 3 || Night.active(player) || !player.isAlive() || player.level().dimension() != Level.OVERWORLD) {
             Boss boss = BOSSES.get(player.getUUID());
             if (boss != null) removeBoss(player.getUUID());
             return;
@@ -124,6 +139,7 @@ public final class Story {
         if (!tag.getBoolean("nfBuilt") && far < 48 && level.hasChunk(x - 8 >> 4, z - 8 >> 4)
                 && level.hasChunk(x + 8 >> 4, z + 8 >> 4) && level.hasChunk(x >> 4, z >> 4)) {
             build(level, stage, x, z);
+            lair(level, x, z);
             tag.putBoolean("nfBuilt", true);
         }
 
@@ -211,6 +227,25 @@ public final class Story {
             }
     }
 
+    /** Dead trees, webs and bones around every lair. */
+    private static void lair(ServerLevel level, int cx, int cz) {
+        int[][] trees = {{-9, -4}, {8, -7}, {9, 6}, {-7, 8}, {0, -10}};
+        for (int[] t : trees) {
+            int x = cx + t[0], z = cz + t[1];
+            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            int y = ground(level, x, z);
+            for (int h = 0; h < 5; h++) set(level, x, y + h, z, Blocks.STRIPPED_DARK_OAK_LOG.defaultBlockState());
+            set(level, x + 1, y + 3, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+            set(level, x - 1, y + 4, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+            set(level, x, y + 5, z, Blocks.COBWEB.defaultBlockState());
+        }
+        int[][] bones = {{-6, -2}, {3, 7}, {7, 1}};
+        for (int[] b : bones) {
+            int x = cx + b[0], z = cz + b[1];
+            if (level.hasChunk(x >> 4, z >> 4)) set(level, x, ground(level, x, z), z, Blocks.BONE_BLOCK.defaultBlockState());
+        }
+    }
+
     /** A pillar with a blue lantern on top. */
     private static void post(ServerLevel level, int x, int y, int z, int height) {
         for (int h = 0; h < height; h++) set(level, x, y + h, z, Blocks.POLISHED_BLACKSTONE.defaultBlockState());
@@ -259,6 +294,7 @@ public final class Story {
         boss.bar().removeAllPlayers();
         ServerPlayer player = horror.getServer().getPlayerList().getPlayer(owner);
         if (player == null) return;
+        Limbs.set(player, 0);
         int stage = data(player).getInt("nfStage");
         sound(player, SoundEvents.BEACON_DEACTIVATE, 0.6f);
         if (stage < 3) {

@@ -1,6 +1,8 @@
 package com.nightfall;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -22,6 +24,27 @@ public class Stalker extends Horror {
             .add(Attributes.MOVEMENT_SPEED, 0.36).add(Attributes.FOLLOW_RANGE, 48);
     }
 
+    private int stun;
+
+    boolean stunned() {
+        return stun > 0;
+    }
+
+    void stun(int ticks) {
+        stun = ticks;
+    }
+
+    void wake() {
+        stun = 0;
+    }
+
+    @Override
+    public boolean doHurtTarget(Entity target) {
+        if (stunned()) return false;
+        if (target instanceof ServerPlayer player && Grab.start(this, player)) return true;
+        return super.doHurtTarget(target);
+    }
+
     private boolean watched() {
         if (hasCustomName() && getTarget() != null && distanceToSqr(getTarget()) < 16) return false;
         for (Player player : level().players()) {
@@ -35,7 +58,8 @@ public class Stalker extends Horror {
     @Override
     public void aiStep() {
         super.aiStep();
-        if (!level().isClientSide && getTarget() != null && watched()) {
+        if (!level().isClientSide && stun > 0) stun--;
+        if (!level().isClientSide && getTarget() != null && (stunned() || watched())) {
             getNavigation().stop();
             getMoveControl().setWantedPosition(getX(), getY(), getZ(), 0);
             setZza(0);
