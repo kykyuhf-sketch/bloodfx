@@ -1,6 +1,9 @@
 package com.nightfall;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -17,6 +20,14 @@ import java.util.function.Supplier;
 
 @Mod.EventBusSubscriber(modid = Nightfall.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientSetup {
+    static final KeyMapping MENU_KEY =
+        new KeyMapping("key.nightfall.menu", InputConstants.KEY_H, "key.categories.nightfall");
+
+    @SubscribeEvent
+    public static void keys(RegisterKeyMappingsEvent event) {
+        event.register(MENU_KEY);
+    }
+
     private static ModelLayerLocation layer(String name) {
         return new ModelLayerLocation(new ResourceLocation(Nightfall.ID, name), "main");
     }

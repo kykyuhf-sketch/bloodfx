@@ -14,7 +14,9 @@ import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -48,6 +50,7 @@ public class Nightfall {
     static final RegistryObject<SoundEvent> HURT = sound("hurt");
     static final RegistryObject<SoundEvent> DEATH = sound("death");
     static final RegistryObject<SoundEvent> HEARTBEAT = sound("heartbeat");
+    static final RegistryObject<SoundEvent> SCREAM = sound("scream");
 
     private static RegistryObject<SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(ID, name)));
@@ -61,6 +64,8 @@ public class Nightfall {
         bus.addListener(this::attributes);
         bus.addListener(this::placements);
         bus.addListener(this::tabs);
+        Net.register();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
     }
 
     private void attributes(EntityAttributeCreationEvent event) {

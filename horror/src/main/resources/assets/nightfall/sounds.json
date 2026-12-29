@@ -28,5 +28,10 @@
   "sounds": [
    "nightfall:heartbeat"
   ]
+ },
+ "scream": {
+  "sounds": [
+   "nightfall:scream"
+  ]
  }
 }

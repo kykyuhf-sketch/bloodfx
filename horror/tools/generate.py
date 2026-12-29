@@ -308,6 +308,9 @@ def sounds():
         y = t(0.25)
         s[i:i + len(y)] += amp * tone(62 - 90 * y, len(y)) * np.exp(-18 * y)
     out['heartbeat'] = s
+    x = t(1.1)
+    f = 1100 + 500 * np.sin(41 * x) - 350 * x
+    out['scream'] = np.tanh(2.5 * (tone(f, len(x)) + tone(f * 1.37, len(x)) + 0.8 * noise(len(x), 2))) * np.minimum(1, 60 * x) * np.exp(-1.6 * x)
     os.makedirs(os.path.join(ASSETS, 'sounds'), exist_ok=True)
     for name, s in out.items():
         s = (s / np.abs(s).max() * 0.9 * 32767).astype(np.int16)
@@ -324,6 +327,61 @@ def write_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
+
+
+def face_art(name):
+    """64x64 close-up used for the jump scare."""
+    img = Image.new('RGB', (64, 64), (4, 2, 4))
+    d = ImageDraw.Draw(img)
+
+    def teeth(x0, x1, y, length):
+        for x in range(x0, x1, 4):
+            d.polygon([(x, y), (x + 3, y), (x + 1, y + length + int(rng.integers(-2, 3)))], fill=(226, 218, 190))
+
+    if name == 'stalker':
+        for side in (-1, 1):
+            d.line([(32 + side * 9, 16), (32 + side * 24, 2)], fill=(92, 74, 56), width=4)
+            d.line([(32 + side * 17, 9), (32 + side * 30, 12)], fill=(92, 74, 56), width=3)
+        d.polygon([(12, 12), (52, 12), (50, 34), (40, 44), (38, 62), (26, 62), (24, 44), (14, 34)], fill=(208, 198, 172))
+        for x in (16, 36):
+            d.ellipse([x, 18, x + 12, 32], fill=(8, 2, 2))
+            d.rectangle([x + 4, 23, x + 7, 26], fill=(255, 40, 20))
+        d.polygon([(29, 36), (35, 36), (32, 44)], fill=(20, 8, 8))
+        d.rectangle([25, 49, 39, 58], fill=(50, 4, 6))
+        teeth(25, 39, 49, 5)
+        d.line([(32, 12), (29, 18), (33, 24)], fill=(96, 84, 66))
+    elif name == 'crawler':
+        d.ellipse([8, 4, 56, 62], fill=(138, 124, 114))
+        d.ellipse([14, 8, 50, 30], fill=(30, 2, 4))
+        teeth(17, 48, 10, 8)
+        for x in range(18, 46, 4):
+            d.polygon([(x, 29), (x + 3, 29), (x + 1, 22)], fill=(226, 218, 190))
+        for x in (14, 39):
+            d.ellipse([x, 37, x + 11, 49], fill=(12, 4, 0))
+            d.ellipse([x + 3, 40, x + 7, 45], fill=(255, 200, 40))
+        d.line([(12, 34), (26, 56), (20, 60)], fill=(92, 28, 30), width=2)
+    else:
+        d.ellipse([4, 0, 60, 70], fill=(34, 30, 36))
+        d.ellipse([15, 8, 49, 64], fill=(180, 182, 176))
+        for x in (20, 36):
+            d.ellipse([x, 20, x + 9, 31], fill=(6, 4, 6))
+            d.rectangle([x + 3, 24, x + 5, 26], fill=(170, 225, 255))
+            d.line([(x + 4, 30), (x + 3, 46), (x + 5, 56)], fill=(60, 10, 16), width=2)
+        d.ellipse([25, 38, 39, 60], fill=(16, 2, 4))
+        for x in (12, 16, 47, 52):
+            d.line([(x + 2, 4), (x, 64)], fill=(12, 10, 12), width=3)
+    a = np.array(img, float) * rng.uniform(0.82, 1.14, (64, 64, 1))
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA')
+
+
+def faces_art():
+    os.makedirs(os.path.join(ASSETS, 'textures/gui'), exist_ok=True)
+    sheet = Image.new('RGB', (384 * 3, 384))
+    for i, name in enumerate(('crawler', 'wraith', 'stalker')):
+        art = face_art(name)
+        art.save(os.path.join(ASSETS, f'textures/gui/face_{name}.png'))
+        sheet.paste(art.resize((384, 384), Image.NEAREST), (384 * i, 0))
+    sheet.save('/tmp/faces.png')
 
 
 def main():
@@ -344,6 +402,7 @@ def main():
         sheet.paste(s, (520 * i, 0))
     sheet.save('/tmp/monsters.png')
 
+    faces_art()
     names = sounds()
     write_json('assets/nightfall/sounds.json', {n: {'sounds': [f'nightfall:{n}']} for n in names})
     titles = {'stalker': ('Stalker', 'Сталкер'), 'crawler': ('Crawler', 'Повзун'), 'wraith': ('Mourner', 'Плакальниця')}
@@ -352,6 +411,8 @@ def main():
         for key, t in titles.items():
             data[f'entity.nightfall.{key}'] = t[i]
             data[f'item.nightfall.{key}_spawn_egg'] = egg + t[i]
+        data['key.nightfall.menu'] = ('Nightfall menu', 'Меню Nightfall')[i]
+        data['key.categories.nightfall'] = 'Nightfall'
         write_json(f'assets/nightfall/lang/{lang}.json', data)
     for key, weight in (('stalker', 20), ('crawler', 40), ('wraith', 25)):
         write_json(f'assets/nightfall/models/item/{key}_spawn_egg.json', {'parent': 'minecraft:item/template_spawn_egg'})

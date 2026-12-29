@@ -4,5 +4,7 @@
  "entity.nightfall.crawler": "Повзун",
  "item.nightfall.crawler_spawn_egg": "Яйце виклику: Повзун",
  "entity.nightfall.wraith": "Плакальниця",
- "item.nightfall.wraith_spawn_egg": "Яйце виклику: Плакальниця"
+ "item.nightfall.wraith_spawn_egg": "Яйце виклику: Плакальниця",
+ "key.nightfall.menu": "Меню Nightfall",
+ "key.categories.nightfall": "Nightfall"
 }

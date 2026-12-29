@@ -4,5 +4,7 @@
  "entity.nightfall.crawler": "Crawler",
  "item.nightfall.crawler_spawn_egg": "Spawn Egg: Crawler",
  "entity.nightfall.wraith": "Mourner",
- "item.nightfall.wraith_spawn_egg": "Spawn Egg: Mourner"
+ "item.nightfall.wraith_spawn_egg": "Spawn Egg: Mourner",
+ "key.nightfall.menu": "Nightfall menu",
+ "key.categories.nightfall": "Nightfall"
 }

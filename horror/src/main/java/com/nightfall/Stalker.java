@@ -23,6 +23,7 @@ public class Stalker extends Horror {
     }
 
     private boolean watched() {
+        if (hasCustomName() && getTarget() != null && distanceToSqr(getTarget()) < 16) return false;
         for (Player player : level().players()) {
             if (player.isSpectator() || player.isCreative() || player.distanceToSqr(this) > 48 * 48) continue;
             Vec3 to = position().add(0, getBbHeight() * 0.7, 0).subtract(player.getEyePosition()).normalize();
