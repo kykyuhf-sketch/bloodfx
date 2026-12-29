@@ -13,7 +13,7 @@ import net.minecraftforge.fml.common.Mod;
 /** Client side of the story: jump scares, notes and the menu. */
 @Mod.EventBusSubscriber(modid = Nightfall.ID, value = Dist.CLIENT)
 public final class ClientStory {
-    static final String[] IDS = {"crawler", "wraith", "stalker"};
+    static final String[] IDS = {"crawler", "wraith", "stalker", "hybrid"};
     private static final int SCARE_TICKS = 24;
 
     static int stage;
@@ -28,6 +28,8 @@ public final class ClientStory {
         else if (type == Net.LIMBS) ClientBody.limbs(value);
         else if (type == Net.GRAB) ClientBody.presses = value;
         else if (type == Net.NIGHT) ClientBody.night = value;
+        else if (type == Net.GORE) ClientGore.spawn(value >> 4, value & 15);
+        else if (type == Net.CUTSCENE) Devour.start(value);
         else if (type == Net.SCARE && ClientConfig.SCREAMERS.get() && value >= 0 && value < IDS.length) {
             face = value;
             scare = SCARE_TICKS;

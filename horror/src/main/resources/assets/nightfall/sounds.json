@@ -33,5 +33,15 @@
   "sounds": [
    "nightfall:scream"
   ]
+ },
+ "chew": {
+  "sounds": [
+   "nightfall:chew"
+  ]
+ },
+ "roar": {
+  "sounds": [
+   "nightfall:roar"
+  ]
  }
 }

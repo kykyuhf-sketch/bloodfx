@@ -37,6 +37,10 @@ public class Nightfall {
     static final RegistryObject<EntityType<Wraith>> WRAITH = ENTITIES.register("wraith",
         () -> EntityType.Builder.of(Wraith::new, MobCategory.MONSTER).sized(0.7f, 2.1f).build("wraith"));
 
+    static final RegistryObject<EntityType<Hybrid>> HYBRID = ENTITIES.register("hybrid",
+        () -> EntityType.Builder.of(Hybrid::new, MobCategory.MONSTER).sized(1.1f, 3.4f).build("hybrid"));
+    static final RegistryObject<Item> HYBRID_EGG = ITEMS.register("hybrid_spawn_egg",
+        () -> new ForgeSpawnEggItem(HYBRID, 0x2A0A0E, 0xD0C6AC, new Item.Properties()));
     static final RegistryObject<Item> STALKER_EGG = ITEMS.register("stalker_spawn_egg",
         () -> new ForgeSpawnEggItem(STALKER, 0x746C64, 0xD0C6AC, new Item.Properties()));
     static final RegistryObject<Item> CRAWLER_EGG = ITEMS.register("crawler_spawn_egg",
@@ -51,6 +55,9 @@ public class Nightfall {
     static final RegistryObject<SoundEvent> DEATH = sound("death");
     static final RegistryObject<SoundEvent> HEARTBEAT = sound("heartbeat");
     static final RegistryObject<SoundEvent> SCREAM = sound("scream");
+
+    static final RegistryObject<SoundEvent> CHEW = sound("chew");
+    static final RegistryObject<SoundEvent> ROAR = sound("roar");
 
     private static RegistryObject<SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(ID, name)));
@@ -72,6 +79,7 @@ public class Nightfall {
         event.put(STALKER.get(), Stalker.attributes().build());
         event.put(CRAWLER.get(), Crawler.attributes().build());
         event.put(WRAITH.get(), Wraith.attributes().build());
+        event.put(HYBRID.get(), Hybrid.attributes().build());
     }
 
     private void placements(SpawnPlacementRegisterEvent event) {
@@ -88,6 +96,7 @@ public class Nightfall {
             event.accept(STALKER_EGG);
             event.accept(CRAWLER_EGG);
             event.accept(WRAITH_EGG);
+            event.accept(HYBRID_EGG);
         }
     }
 }

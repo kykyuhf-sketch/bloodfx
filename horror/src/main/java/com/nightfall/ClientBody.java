@@ -57,7 +57,7 @@ public final class ClientBody {
     @SubscribeEvent
     public static void movement(MovementInputUpdateEvent event) {
         var input = event.getInput();
-        if (presses >= 0) {
+        if (presses >= 0 || Devour.playing()) {
             input.forwardImpulse = 0;
             input.leftImpulse = 0;
             input.jumping = false;

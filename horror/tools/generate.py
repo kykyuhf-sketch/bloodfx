@@ -95,7 +95,31 @@ def wraith():
     return p
 
 
-MONSTERS = {'stalker': stalker, 'crawler': crawler, 'wraith': wraith}
+def hybrid():
+    """The stalker's frame and antlers, the mourner's face and rags, the crawler's extra limbs."""
+    p = [q for q in stalker() if not q['name'].startswith(('head', 'antler'))]
+    p.append(part('head', 'body', (0, -18, -1), [
+        box(-3, -8, -4, 6, 8, 6, 'face'),
+        box(-4, -10, -4, 8, 2, 8, 'skull'),
+        box(-3, -1, -5, 6, 3, 5, 'jaw'),
+        box(-4, -8, -1, 1, 12, 3, 'hair'), box(3, -8, -1, 1, 12, 3, 'hair')], rot=(-0.18, 0, 0)))
+    for q in stalker():
+        if q['name'].startswith('antler'):
+            p.append(q)
+    for q in crawler():
+        if q['name'].startswith(('limb_r0', 'limb_l0', 'limb_r2', 'limb_l2')):
+            high = q['name'][6] == '0'
+            if q['parent'] == 'body':
+                x = -4 if q['name'][5] == 'r' else 4
+                q = dict(q, pivot=(x, -15 if high else -7, 2), rot=(q['rot'][0], q['rot'][1], q['rot'][2] * (1.25 if high else 1.0)))
+            p.append(q)
+    for i, x in enumerate((-4, 0, 4)):
+        p.append(part(f'rag{i}', 'body', (x, -15, 3), [box(-1.5, 0, 0, 3, 18 + 3 * (i % 2), 1, 'rag')], rot=(0.25, 0, 0)))
+    return p
+
+
+MONSTERS = {'stalker': stalker, 'crawler': crawler, 'wraith': wraith, 'hybrid': hybrid}
+SIZES = {'hybrid': 256}
 
 COLORS = {'skin': (116, 108, 100), 'bone': (196, 186, 160), 'skull': (208, 198, 172), 'jaw': (176, 162, 138),
           'antler': (92, 74, 56), 'claw': (38, 30, 28), 'flesh': (104, 20, 22), 'cloth': (34, 30, 36),
@@ -109,23 +133,23 @@ def faces(u, v, w, h, d):
             'front': (u + d, v + d, w, h), 'east': (u + d + w, v + d, d, h), 'back': (u + 2 * d + w, v + d, w, h)}
 
 
-def pack(parts):
+def pack(parts, size):
     """Shelf-packs every box's unwrapped faces into the texture."""
     boxes = [b for p in parts for b in p['boxes']]
     x = y = row = 0
     for b in sorted(boxes, key=lambda b: -(math.ceil(b['s'][1]) + math.ceil(b['s'][2]))):
         w, h, d = (max(1, int(math.ceil(a))) for a in b['s'])
         bw, bh = 2 * (w + d), h + d
-        if x + bw > TEX:
+        if x + bw > size:
             x, y, row = 0, y + row, 0
-        assert y + bh <= TEX, 'texture is full'
+        assert y + bh <= size, 'texture is full'
         b['uv'] = (x, y)
         x, row = x + bw, max(row, bh)
 
 
-def paint(parts):
-    img = np.zeros((TEX, TEX, 4), np.uint8)
-    eyes = np.zeros((TEX, TEX, 4), np.uint8)
+def paint(parts, size):
+    img = np.zeros((size, size, 4), np.uint8)
+    eyes = np.zeros((size, size, 4), np.uint8)
 
     def dot(x, y, c, target=None):
         t = img if target is None else target
@@ -211,7 +235,8 @@ def java(models):
             pose = ', '.join(f(v) for v in (*p['pivot'], *p['rot']))
             out.append(f"        PartDefinition {p['name']} = {p['parent']}.addOrReplaceChild(\"{p['name']}\", "
                        f"CubeListBuilder.create(){cubes}, PartPose.offsetAndRotation({pose}));")
-        out += [f'        return LayerDefinition.create(mesh, {TEX}, {TEX});', '    }', '']
+        side = SIZES.get(name, TEX)
+        out += [f'        return LayerDefinition.create(mesh, {side}, {side});', '    }', '']
     out[-1] = '}'
     open(os.path.join(JAVA, 'Meshes.java'), 'w').write('\n'.join(out) + '\n')
 
@@ -311,6 +336,11 @@ def sounds():
     x = t(1.1)
     f = 1100 + 500 * np.sin(41 * x) - 350 * x
     out['scream'] = np.tanh(2.5 * (tone(f, len(x)) + tone(f * 1.37, len(x)) + 0.8 * noise(len(x), 2))) * np.minimum(1, 60 * x) * np.exp(-1.6 * x)
+    x = t(0.55)  # wet chewing
+    s = noise(len(x), 14) * (np.sin(2 * np.pi * 7 * x) > 0.1) + 0.5 * tone(90 - 40 * x, len(x)) * np.sin(2 * np.pi * 7 * x)
+    out['chew'] = s * np.sin(np.pi * x / 0.55)
+    x = t(2.4)
+    out['roar'] = np.tanh(2 * (tone(70 + 25 * np.sin(5 * x), len(x)) + tone(103, len(x)) + noise(len(x), 20))) * np.sin(np.pi * x / 2.4)
     os.makedirs(os.path.join(ASSETS, 'sounds'), exist_ok=True)
     for name, s in out.items():
         s = (s / np.abs(s).max() * 0.9 * 32767).astype(np.int16)
@@ -329,10 +359,81 @@ def write_json(path, data):
         json.dump(data, f, ensure_ascii=False, indent=1)
 
 
+def blob(a, cx, cy, r):
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]] + 0.5
+    a[:] = np.maximum(a, np.clip(r - np.hypot(xx - cx, yy - cy) + 0.5, 0, 1))
+
+
+def gore_art():
+    """Blood decals, and the pixel sprites of the death scene."""
+    def decal(a, name):
+        img = np.full((64, 64, 4), 255, np.uint8)
+        img[..., 3] = np.clip(a * (0.8 + 0.2 * rng.random((64, 64))) * 255, 0, 255)
+        Image.fromarray(img).save(os.path.join(ASSETS, f'textures/gore/{name}.png'))
+
+    os.makedirs(os.path.join(ASSETS, 'textures/gore'), exist_ok=True)
+    for i in range(3):
+        a = np.zeros((64, 64)); blob(a, 32, 32, 10)
+        for _ in range(16):
+            t = rng.uniform(0, 6.28); blob(a, 32 + 9 * np.cos(t), 32 + 9 * np.sin(t), rng.uniform(2, 6))
+        for _ in range(14):
+            t = rng.uniform(0, 6.28); length = rng.uniform(16, 29)
+            for s in np.linspace(9, length, 10):
+                blob(a, 32 + s * np.cos(t), 32 + s * np.sin(t), max(0.6, 2.6 * (1 - s / length)))
+            blob(a, 32 + length * np.cos(t), 32 + length * np.sin(t), rng.uniform(0.8, 2.4))
+        decal(a, f'splat{i}')
+    a = np.zeros((64, 64)); blob(a, 32, 32, 22)
+    for _ in range(34):
+        t = rng.uniform(0, 6.28); blob(a, 32 + 19 * np.cos(t), 32 + 19 * np.sin(t), rng.uniform(4, 10))
+    decal(a, 'pool')
+
+    def sprite(name, w, h, draw):
+        img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        draw(ImageDraw.Draw(img))
+        a = np.array(img, float)
+        a[..., :3] *= rng.uniform(0.8, 1.15, (h, w, 1))
+        Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(ASSETS, f'textures/gore/{name}.png'))
+
+    def body(d):
+        d.ellipse([4, 26, 124, 62], fill=(72, 4, 8, 235))
+        d.rectangle([30, 18, 90, 46], fill=(40, 90, 110, 255))    # shirt
+        d.rectangle([90, 20, 122, 31], fill=(48, 40, 96, 255))    # legs
+        d.rectangle([90, 34, 118, 45], fill=(48, 40, 96, 255))
+        d.rectangle([28, 8, 62, 16], fill=(168, 120, 92, 255))    # arm
+        d.rectangle([14, 24, 30, 40], fill=(110, 12, 16, 255))    # neck stump
+        d.rectangle([20, 29, 25, 35], fill=(224, 214, 190, 255))
+        d.polygon([(42, 24), (54, 20), (70, 24), (78, 34), (66, 43), (50, 41), (40, 34)], fill=(96, 4, 10, 255))
+        for x in (48, 55, 62, 69):
+            d.line([(x, 23), (x + 3, 29)], fill=(224, 214, 190, 255), width=2)
+        d.line([(46, 36), (54, 32), (58, 40), (66, 34), (72, 40), (80, 36), (86, 48), (98, 52)],
+               fill=(212, 116, 126, 255), width=4)
+
+    sprite('body', 128, 64, body)
+    sprite('heart', 16, 16, lambda d: (d.ellipse([1, 3, 9, 11], fill=(150, 14, 24)), d.ellipse([7, 3, 15, 11], fill=(150, 14, 24)),
+                                       d.polygon([(1, 8), (15, 8), (8, 15)], fill=(130, 8, 18)), d.line([(8, 0), (8, 5)], fill=(190, 80, 80), width=2)))
+    sprite('liver', 16, 16, lambda d: d.polygon([(1, 4), (13, 2), (15, 8), (8, 13), (2, 11)], fill=(100, 40, 32)))
+    sprite('gut', 16, 16, lambda d: d.line([(2, 3), (12, 4), (4, 8), (13, 11), (7, 14)], fill=(212, 116, 126), width=4))
+
+
 def face_art(name):
     """64x64 close-up used for the jump scare."""
     img = Image.new('RGB', (64, 64), (4, 2, 4))
     d = ImageDraw.Draw(img)
+    if name == 'hybrid':
+        img = face_art('wraith').convert('RGB')
+        d = ImageDraw.Draw(img)
+        for side in (-1, 1):
+            d.line([(32 + side * 8, 12), (32 + side * 26, 0)], fill=(110, 90, 66), width=5)
+            d.line([(32 + side * 18, 6), (32 + side * 31, 14)], fill=(110, 90, 66), width=3)
+            d.ellipse([32 + side * 22 - 4, 40, 32 + side * 22 + 4, 48], fill=(12, 4, 0))
+            d.rectangle([32 + side * 22 - 1, 43, 32 + side * 22 + 1, 45], fill=(255, 200, 40))
+        d.ellipse([18, 36, 46, 64], fill=(30, 2, 4))
+        for x in range(20, 43, 4):
+            d.polygon([(x, 39), (x + 3, 39), (x + 1, 49)], fill=(226, 218, 190))
+            d.polygon([(x, 62), (x + 3, 62), (x + 1, 53)], fill=(226, 218, 190))
+        for x in (20, 36):
+            d.rectangle([x + 3, 24, x + 5, 26], fill=(255, 40, 20))
+        return img.convert('RGBA')
 
     def teeth(x0, x1, y, length):
         for x in range(x0, x1, 4):
@@ -376,8 +477,8 @@ def face_art(name):
 
 def faces_art():
     os.makedirs(os.path.join(ASSETS, 'textures/gui'), exist_ok=True)
-    sheet = Image.new('RGB', (384 * 3, 384))
-    for i, name in enumerate(('crawler', 'wraith', 'stalker')):
+    sheet = Image.new('RGB', (384 * 4, 384))
+    for i, name in enumerate(('crawler', 'wraith', 'stalker', 'hybrid')):
         art = face_art(name)
         art.save(os.path.join(ASSETS, f'textures/gui/face_{name}.png'))
         sheet.paste(art.resize((384, 384), Image.NEAREST), (384 * i, 0))
@@ -390,22 +491,24 @@ def main():
     models, shots = {}, []
     for name, build in MONSTERS.items():
         parts = build()
-        pack(parts)
-        tex, eyes = paint(parts)
+        pack(parts, SIZES.get(name, TEX))
+        tex, eyes = paint(parts, SIZES.get(name, TEX))
         tex.save(os.path.join(ASSETS, f'textures/entity/{name}.png'))
         eyes.save(os.path.join(ASSETS, f'textures/entity/{name}_eyes.png'))
         models[name] = parts
         shots.append(preview(parts, tex, eyes))
     java(models)
-    sheet = Image.new('RGB', (520 * 3, 640))
+    sheet = Image.new('RGB', (520 * len(shots), 640))
     for i, s in enumerate(shots):
         sheet.paste(s, (520 * i, 0))
     sheet.save('/tmp/monsters.png')
 
     faces_art()
+    gore_art()
     names = sounds()
     write_json('assets/nightfall/sounds.json', {n: {'sounds': [f'nightfall:{n}']} for n in names})
-    titles = {'stalker': ('Stalker', 'Сталкер'), 'crawler': ('Crawler', 'Повзун'), 'wraith': ('Mourner', 'Плакальниця')}
+    titles = {'stalker': ('Stalker', 'Сталкер'), 'crawler': ('Crawler', 'Повзун'), 'wraith': ('Mourner', 'Плакальниця'),
+              'hybrid': ('Hybrid', 'Гібрид')}
     for lang, i, egg in (('en_us', 0, 'Spawn Egg: '), ('uk_ua', 1, 'Яйце виклику: ')):
         data = {}
         for key, t in titles.items():
@@ -414,8 +517,9 @@ def main():
         data['key.nightfall.menu'] = ('Nightfall menu', 'Меню Nightfall')[i]
         data['key.categories.nightfall'] = 'Nightfall'
         write_json(f'assets/nightfall/lang/{lang}.json', data)
-    for key, weight in (('stalker', 20), ('crawler', 40), ('wraith', 25)):
+    for key in titles:
         write_json(f'assets/nightfall/models/item/{key}_spawn_egg.json', {'parent': 'minecraft:item/template_spawn_egg'})
+    for key, weight in (('stalker', 20), ('crawler', 40), ('wraith', 25)):
         write_json(f'data/nightfall/forge/biome_modifier/{key}.json', {
             'type': 'forge:add_spawns', 'biomes': '#minecraft:is_overworld',
             'spawners': {'type': f'nightfall:{key}', 'weight': weight, 'minCount': 1, 'maxCount': 1}})

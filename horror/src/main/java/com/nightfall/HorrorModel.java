@@ -38,7 +38,15 @@ class HorrorModel<T extends Horror> extends HierarchicalModel<T> {
                 ModelPart arm = body.getChild("arm_" + s);
                 arm.xRot += -walk * 0.6f - attack * 1.9f;
                 arm.zRot += Mth.sin(age * 0.07f + side) * 0.05f * side;
+                if (entity instanceof Hybrid)
+                    for (int n = 0; n <= 2; n += 2) {
+                        ModelPart limb = body.getChild("limb_" + s + n);
+                        limb.yRot += Mth.sin(age * 0.17f + n + side) * 0.35f;
+                        limb.zRot += Mth.cos(age * 0.11f + n) * 0.2f * side - attack * 0.5f * side;
+                    }
             }
+            if (entity instanceof Hybrid)
+                for (int i = 0; i < 3; i++) body.getChild("rag" + i).xRot += Mth.sin(age * 0.09f + i) * 0.15f + amount * 0.5f;
         } else if (entity instanceof Crawler) {
             for (int side = -1; side <= 1; side += 2)
                 for (int n = 0; n < 3; n++) {

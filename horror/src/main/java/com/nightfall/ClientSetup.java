@@ -1,6 +1,7 @@
 package com.nightfall;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -37,6 +38,7 @@ public final class ClientSetup {
         define(event, "stalker", Meshes::stalker);
         define(event, "crawler", Meshes::crawler);
         define(event, "wraith", Meshes::wraith);
+        define(event, "hybrid", Meshes::hybrid);
     }
 
     private static void define(EntityRenderersEvent.RegisterLayerDefinitions event, String name, Supplier<LayerDefinition> mesh) {
@@ -48,6 +50,7 @@ public final class ClientSetup {
         renderer(event, Nightfall.STALKER, "stalker", 0.5f);
         renderer(event, Nightfall.CRAWLER, "crawler", 0.8f);
         renderer(event, Nightfall.WRAITH, "wraith", 0.3f);
+        renderer(event, Nightfall.HYBRID, "hybrid", 1.0f);
     }
 
     private static <T extends Horror> void renderer(EntityRenderersEvent.RegisterRenderers event,
@@ -68,6 +71,11 @@ public final class ClientSetup {
                     return eyes;
                 }
             });
+        }
+
+        @Override
+        protected void scale(T entity, PoseStack pose, float partial) {
+            if (entity instanceof Hybrid) pose.scale(1.2f, 1.2f, 1.2f);
         }
 
         @Override

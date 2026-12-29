@@ -45,7 +45,7 @@ public class Stalker extends Horror {
         return super.doHurtTarget(target);
     }
 
-    private boolean watched() {
+    protected boolean watched() {
         if (hasCustomName() && getTarget() != null && distanceToSqr(getTarget()) < 16) return false;
         for (Player player : level().players()) {
             if (player.isSpectator() || player.isCreative() || player.distanceToSqr(this) > 48 * 48) continue;

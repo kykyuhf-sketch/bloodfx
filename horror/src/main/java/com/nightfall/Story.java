@@ -12,6 +12,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -19,6 +21,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -66,7 +69,7 @@ public final class Story {
         } else if (text.equals("ніч")) {
             event.setCanceled(true);
             Night.start(player);
-        } else if (text.equals("стоп") && (Night.active(player) || stage >= 1 && stage <= 3)) {
+        } else if (text.equals("стоп") && (Night.active(player) || stage >= 1 && stage <= 5)) {
             event.setCanceled(true);
             stop(player);
         }
@@ -83,7 +86,8 @@ public final class Story {
             return;
         }
         int stage = data(player).getInt("nfStage");
-        if (stage < 1 || stage > 3) return;
+        if (stage < 1 || stage > 5) return;
+        Gear.remove(player, Gear.STORY);
         removeBoss(player.getUUID());
         data(player).putInt("nfStage", 0);
         Net.send(player, Net.PROGRESS, 0);
@@ -93,8 +97,8 @@ public final class Story {
     static void start(ServerPlayer player) {
         if (Night.active(player)) return;
         int stage = data(player).getInt("nfStage");
-        if (stage >= 1 && stage <= 3) {
-            say(player, "Сюжет уже триває: " + Lore.PLACES[stage - 1] + ". Щоб перервати, напишіть «стоп».", ChatFormatting.GRAY);
+        if (stage >= 1 && stage <= 5) {
+            say(player, "Сюжет уже триває: " + Lore.PLACES[index(stage)] + ". Щоб перервати, напишіть «стоп».", ChatFormatting.GRAY);
         } else if (player.level().dimension() != Level.OVERWORLD) {
             say(player, "Сюжет починається тільки у звичайному світі.", ChatFormatting.RED);
         } else if (player.level().getDifficulty() == Difficulty.PEACEFUL) {
@@ -105,6 +109,40 @@ public final class Story {
             player.serverLevel().setDayTime(18000);
             sound(player, SoundEvents.AMBIENT_CAVE.value(), 1f);
         }
+    }
+
+    /** Stage 1..3 are the chapters, 4 is the calm after them, 5 the Hybrid. */
+    private static int index(int stage) {
+        return stage >= 4 ? 3 : stage - 1;
+    }
+
+    private static void peace(ServerPlayer player, CompoundTag tag) {
+        ServerLevel level = player.serverLevel();
+        int left = tag.getInt("nfPeace") - 1;
+        tag.putInt("nfPeace", left);
+        if (left % 30 == 0 && left > 60) {
+            sound(player, SoundEvents.BELL_BLOCK, 1f + (left % 90) / 180f);
+            level.sendParticles(player, ParticleTypes.FIREWORK, true, player.getX(), player.getY() + 4, player.getZ(), 60, 3, 1.5, 3, 0.1);
+            level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true, player.getX(), player.getY() + 1, player.getZ(), 25, 2.5, 1, 2.5, 0);
+        }
+        if (left == 60) {
+            say(player, "Стривай... чому сонце гасне?", ChatFormatting.DARK_RED);
+            level.setDayTime(18000);
+            player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0));
+            sound(player, SoundEvents.AMBIENT_CAVE.value(), 0.5f);
+        }
+        if (left > 0) return;
+        Vec3 ahead = player.position().add(Vec3.directionFromRotation(0, player.getYRot()).scale(10));
+        tag.putInt("nfStage", 5);
+        tag.putInt("nfX", (int) Math.floor(ahead.x));
+        tag.putInt("nfZ", (int) Math.floor(ahead.z));
+        tag.putBoolean("nfBuilt", true);
+        tag.putBoolean("nfRead", true);
+        Net.send(player, Net.PROGRESS, 5);
+        player.playNotifySound(Nightfall.ROAR.get(), SoundSource.HOSTILE, 1f, 1f);
+        Net.send(player, Net.SCARE, 3);
+        say(player, "Ліс зшив їх в одне. ГІБРИД іде по тебе!", ChatFormatting.DARK_RED);
+        spawnBoss(player, 5, tag.getInt("nfX"), tag.getInt("nfZ"));
     }
 
     private static void chapter(ServerPlayer player, int stage) {
@@ -129,9 +167,13 @@ public final class Story {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
         CompoundTag tag = data(player);
         int stage = tag.getInt("nfStage");
-        if (stage < 1 || stage > 3 || Night.active(player) || !player.isAlive() || player.level().dimension() != Level.OVERWORLD) {
+        if (stage < 1 || stage > 5 || Night.active(player) || !player.isAlive() || player.level().dimension() != Level.OVERWORLD) {
             Boss boss = BOSSES.get(player.getUUID());
             if (boss != null) removeBoss(player.getUUID());
+            return;
+        }
+        if (stage == 4) {
+            peace(player, tag);
             return;
         }
         ServerLevel level = player.serverLevel();
@@ -162,18 +204,18 @@ public final class Story {
                 tag.putBoolean("nfRead", true);
                 Net.send(player, Net.NOTE, stage);
             }
-            Net.send(player, Net.SCARE, stage - 1);
+            Net.send(player, Net.SCARE, index(stage));
             spawnBoss(player, stage, x, z);
             return;
         }
 
         if (player.tickCount % 2 == 0) wisp(player, level, dx, dz, far);
         if (player.tickCount % 20 == 0)
-            player.displayClientMessage(Component.literal(Lore.PLACES[stage - 1] + ": " + (int) far + " блоків")
+            player.displayClientMessage(Component.literal(Lore.PLACES[index(stage)] + ": " + (int) far + " блоків")
                 .withStyle(ChatFormatting.AQUA), true);
         // a sudden face on the way, on average once in two minutes
         if (player.tickCount % 100 == 0 && far > 12 && player.getRandom().nextInt(24) == 0)
-            Net.send(player, Net.SCARE, player.getRandom().nextInt(stage));
+            Net.send(player, Net.SCARE, player.getRandom().nextInt(Math.min(stage, 3)));
     }
 
     private static void wisp(ServerPlayer player, ServerLevel level, double dx, double dz, double far) {
@@ -260,15 +302,16 @@ public final class Story {
         EntityType<? extends Horror> type = switch (stage) {
             case 1 -> Nightfall.CRAWLER.get();
             case 2 -> Nightfall.WRAITH.get();
-            default -> Nightfall.STALKER.get();
+            case 3 -> Nightfall.STALKER.get();
+            default -> Nightfall.HYBRID.get();
         };
         Horror boss = type.create(level);
         if (boss == null) return;
         boss.moveTo(x + 3.5, ground(level, x + 3, z - 3), z - 2.5, 0, 0);
-        double health = 40 + stage * 40;
+        double health = stage == 5 ? 350 : 40 + stage * 40;
         boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
         boss.setHealth((float) health);
-        boss.setCustomName(Component.literal(Lore.NAMES[stage - 1]).withStyle(ChatFormatting.DARK_RED));
+        boss.setCustomName(Component.literal(Lore.NAMES[index(stage)]).withStyle(ChatFormatting.DARK_RED));
         boss.setPersistenceRequired();
         boss.getPersistentData().putUUID(OWNER, player.getUUID());
         ServerBossEvent bar = new ServerBossEvent(boss.getCustomName(), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -277,6 +320,7 @@ public final class Story {
         BOSSES.put(player.getUUID(), new Boss(boss, bar));
         level.addFreshEntity(boss);
         boss.setTarget(player);
+        Gear.give(player, stage == 5 ? 4 : stage, Gear.STORY);
     }
 
     private static void removeBoss(UUID owner) {
@@ -300,13 +344,25 @@ public final class Story {
         Limbs.set(player, 0);
         int stage = data(player).getInt("nfStage");
         sound(player, SoundEvents.BEACON_DEACTIVATE, 0.6f);
+        Net.tracking(player, Net.GORE, horror.getId() << 4 | 2);
         if (stage < 3) {
             chapter(player, stage + 1);
-        } else {
+        } else if (stage == 3) {
             data(player).putInt("nfStage", 4);
+            data(player).putInt("nfPeace", 400);
             Net.send(player, Net.PROGRESS, 4);
             Net.send(player, Net.NOTE, 4);
-            player.serverLevel().setDayTime(23500);
+            player.serverLevel().setDayTime(500);
+            say(player, "Світає. Вересівка вільна... Святкуй!", ChatFormatting.GOLD);
+            sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f);
+        } else {
+            data(player).putInt("nfStage", 6);
+            Gear.remove(player, Gear.STORY);
+            Net.send(player, Net.PROGRESS, 6);
+            Net.send(player, Net.NOTE, 5);
+            player.serverLevel().setDayTime(500);
+            say(player, "Гібрида знищено. Ти переміг!", ChatFormatting.GOLD);
+            sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f);
         }
     }
 

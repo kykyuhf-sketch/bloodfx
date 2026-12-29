@@ -15,7 +15,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -113,6 +112,7 @@ public final class Night {
         lurk(run);
         RUNS.put(player.getUUID(), run);
         level.addFreshEntity(run.stalker);
+        Gear.give(player, 1, Gear.NIGHT);
         say(player, "Ніч у хатині лісника. Дотягни до 06:00, а потім убий його.", ChatFormatting.AQUA);
         say(player, "Стукіт ліворуч або праворуч означає: закрий ті двері важелем (ПКМ). Коли піде, відчини, бо енергія тане.",
             ChatFormatting.GRAY);
@@ -279,11 +279,7 @@ public final class Night {
         door(level, run, 0, false);
         door(level, run, 1, false);
         Net.send(player, Net.NIGHT, -1);
-        ItemStack sword = new ItemStack(Items.IRON_SWORD);
-        sword.getOrCreateTag().putBoolean("nightfall", true);
-        sword.setHoverName(Component.literal("Клинок світанку").withStyle(ChatFormatting.GOLD));
-        if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, sword);
-        else if (!player.getInventory().add(sword)) player.drop(sword, false);
+        Gear.give(player, 3, Gear.NIGHT);
         run.stalker.wake();
         run.stalker.setInvulnerable(false);
         run.stalker.setHealth(run.stalker.getMaxHealth());
@@ -312,11 +308,7 @@ public final class Night {
         }
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-RADIUS, 7, -RADIUS), o.offset(RADIUS, -1, RADIUS)))
             if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        var inventory = player.getInventory();
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            ItemStack stack = inventory.getItem(i);
-            if (stack.getTag() != null && stack.getTag().getBoolean("nightfall")) inventory.setItem(i, ItemStack.EMPTY);
-        }
+        Gear.remove(player, Gear.NIGHT);
         Net.send(player, Net.NIGHT, -1);
         if (player.isAlive()) {
             player.teleportTo(level, data.getDouble("nfRx"), data.getDouble("nfRy"), data.getDouble("nfRz"),

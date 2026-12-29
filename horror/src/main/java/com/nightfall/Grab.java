@@ -24,7 +24,7 @@ public final class Grab {
 
     private static final class Hold {
         final Stalker stalker;
-        int presses, ticks;
+        int presses, ticks, devour;
         long lastPress;
 
         Hold(Stalker stalker) {
@@ -44,14 +44,14 @@ public final class Grab {
         HOLDS.put(player.getUUID(), new Hold(stalker));
         player.stopRiding();
         stalker.setNoAi(true);
-        Net.send(player, Net.SCARE, 2);
+        Net.send(player, Net.SCARE, stalker instanceof Hybrid ? 3 : 2);
         Net.send(player, Net.GRAB, 0);
         return true;
     }
 
     static void press(ServerPlayer player) {
         Hold hold = HOLDS.get(player.getUUID());
-        if (hold == null || hold.lastPress == player.level().getGameTime()) return;
+        if (hold == null || hold.devour > 0 || hold.lastPress == player.level().getGameTime()) return;
         hold.lastPress = player.level().getGameTime();
         Net.send(player, Net.GRAB, ++hold.presses);
         player.playNotifySound(SoundEvents.PLAYER_ATTACK_WEAK, SoundSource.PLAYERS, 1f, 0.8f + hold.presses * 0.04f);
@@ -65,6 +65,7 @@ public final class Grab {
 
     private static void release(ServerPlayer player, Hold hold) {
         HOLDS.remove(player.getUUID());
+        if (hold.devour > 0) player.setInvulnerable(false);
         if (!hold.stalker.stunned()) hold.stalker.setNoAi(false);
         Net.send(player, Net.GRAB, -1);
     }
@@ -92,17 +93,33 @@ public final class Grab {
         stalker.setYHeadRot(yaw);
         stalker.setYBodyRot(yaw);
         player.setDeltaMovement(Vec3.ZERO);
-        if (++hold.ticks < TIME) return;
-        release(player, hold);
-        stalker.stun(60);
-        if (!Limbs.tear(player)) {
-            player.hurt(player.damageSources().mobAttack(stalker), 1000f);
+        if (hold.devour > 0) {
+            if (--hold.devour == 0) {
+                hold.devour = 0;
+                player.setInvulnerable(false);
+                release(player, hold);
+                player.hurt(player.damageSources().mobAttack(stalker), 1000f);
+            }
             return;
         }
+        if (++hold.ticks < TIME) return;
         player.serverLevel().sendParticles(new DustParticleOptions(new Vector3f(0.45f, 0.01f, 0.01f), 1.8f),
             player.getX(), player.getY() + 0.9, player.getZ(), 160, 0.35, 0.5, 0.35, 0.05);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
             SoundSource.HOSTILE, 0.8f, 1.6f);
+        // two limbs gone already: this time it takes the head
+        if (Integer.bitCount(Limbs.mask(player)) >= 2) {
+            hold.devour = 150;
+            player.setInvulnerable(true);
+            Net.send(player, Net.GRAB, -1);
+            Net.send(player, Net.CUTSCENE, stalker instanceof Hybrid ? 3 : 2);
+            Net.tracking(player, Net.GORE, player.getId() << 4 | 1);
+            return;
+        }
+        release(player, hold);
+        stalker.stun(60);
+        Limbs.tear(player);
+        Net.tracking(player, Net.GORE, player.getId() << 4);
         player.hurt(player.damageSources().mobAttack(stalker), 5f);
     }
 

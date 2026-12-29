@@ -13,7 +13,7 @@ import net.minecraft.world.entity.LivingEntity;
 class MenuScreen extends Screen {
     private static final int CHARACTERS = 0, STORY = 1, NOTES = 2, SURVIVE = 3;
     private int tab = CHARACTERS, selected;
-    private final LivingEntity[] models = new LivingEntity[3];
+    private final LivingEntity[] models = new LivingEntity[4];
 
     MenuScreen() {
         super(Component.literal("NIGHTFALL"));
@@ -30,32 +30,39 @@ class MenuScreen extends Screen {
 
     @Override
     protected void init() {
-        EntityType<?>[] types = {Nightfall.CRAWLER.get(), Nightfall.WRAITH.get(), Nightfall.STALKER.get()};
-        for (int i = 0; i < 3; i++)
+        EntityType<?>[] types = {Nightfall.CRAWLER.get(), Nightfall.WRAITH.get(), Nightfall.STALKER.get(), Nightfall.HYBRID.get()};
+        for (int i = 0; i < 4; i++)
             if (models[i] == null) models[i] = (LivingEntity) types[i].create(minecraft.level);
         int left = width / 2 - 150;
         button("Персонажі", left, 22, 72, () -> show(CHARACTERS));
         button("Сюжет", left + 76, 22, 72, () -> show(STORY));
         button("Записки", left + 152, 22, 72, () -> show(NOTES));
         button("Виживання", left + 228, 22, 72, () -> show(SURVIVE));
+        if (tab == STORY)
+            button("Кров і органи: " + (ClientConfig.GORE.get() ? "увімк." : "вимк."), width / 2 - 75, height - 54, 150, () -> {
+                ClientConfig.GORE.set(!ClientConfig.GORE.get());
+                ClientConfig.GORE.save();
+                rebuildWidgets();
+            });
         if (tab == SURVIVE)
             button("Пережити ніч", width / 2 - 75, height - 54, 150, () -> {
                 minecraft.player.connection.sendChat("ніч");
                 onClose();
             });
         if (tab == CHARACTERS)
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < (ClientStory.stage >= 5 ? 4 : 3); i++) {
                 int n = i;
                 button(Lore.NAMES[i], left, 50 + i * 24, 90, () -> selected = n);
             }
         if (tab == NOTES) {
-            int found = ClientStory.stage == 4 ? 5 : ClientStory.stage + (ClientStory.stage > 0 ? 1 : 0);
-            for (int i = 0; i < 5; i++) {
+            int s = ClientStory.stage;
+            int found = s >= 6 ? 6 : s >= 4 ? 5 : s + (s > 0 ? 1 : 0);
+            for (int i = 0; i < 6; i++) {
                 int n = i;
-                if (i < found) button(Lore.TITLES[i], width / 2 - 100, 50 + i * 24, 200, () -> minecraft.setScreen(new NoteScreen(n)));
+                if (i < found) button(Lore.TITLES[i], width / 2 - 100, 48 + i * 22, 200, () -> minecraft.setScreen(new NoteScreen(n)));
             }
         }
-        boolean running = ClientStory.stage >= 1 && ClientStory.stage <= 3;
+        boolean running = ClientStory.stage >= 1 && ClientStory.stage <= 5;
         button(running ? "Зупинити сюжет" : "Почати (ад)", left, height - 30, 146, () -> {
             minecraft.player.connection.sendChat(running ? "стоп" : "ад");
             onClose();

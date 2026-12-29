@@ -13,7 +13,7 @@ import java.util.Optional;
 
 /** Server to client messages: jump scare, note, story progress, open menu. */
 final class Net {
-    static final int SCARE = 0, NOTE = 1, PROGRESS = 2, MENU = 3, LIMBS = 4, GRAB = 5, NIGHT = 6;
+    static final int SCARE = 0, NOTE = 1, PROGRESS = 2, MENU = 3, LIMBS = 4, GRAB = 5, NIGHT = 6, GORE = 7, CUTSCENE = 8;
 
     /** Client to server: one press of Enter. */
     record Press() {
