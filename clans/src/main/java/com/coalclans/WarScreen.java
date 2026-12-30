@@ -74,17 +74,22 @@ final class WarScreen extends Screen {
                 buys.add(addRenderableWidget(buy));
             }
         }
-        String[] orders = {"Відступ", "Захист", "Атака"};
+        String[] orders = {"Відступ", "Захист", "Атака", "В замок"};
         for (int i = 0; i < orders.length; i++) {
             int order = i;
             addRenderableWidget(Button.builder(Component.literal(orders[i]),
                 b -> Net.CHANNEL.sendToServer(new Net.Press(Battle.ORDER, order)))
-                .bounds(mid - 154 + i * 104, top + CARD_H + 6, 100, 20).build());
+                .bounds(mid - 154 + i * 78, top + CARD_H + 6, 74, 20).build());
+        }
+        if (shop) {
+            addRenderableWidget(Button.builder(Component.literal("Їжа ×8 — §6" + Battle.FOOD_COST),
+                b -> Net.CHANNEL.sendToServer(new Net.Press(Battle.FOOD, 0)))
+                .bounds(mid - 154, top + CARD_H + 30, 152, 20).build());
         }
         addRenderableWidget(Button.builder(Component.literal("Припинити битву"), b -> {
             Net.CHANNEL.sendToServer(new Net.Press(Battle.STOP, 0));
             onClose();
-        }).bounds(mid - 76, top + CARD_H + 30, 152, 20).build());
+        }).bounds(shop ? mid + 2 : mid - 76, top + CARD_H + 30, 152, 20).build());
     }
 
     @Override

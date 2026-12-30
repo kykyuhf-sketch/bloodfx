@@ -32,6 +32,7 @@ final class StatueRenderer extends EntityRenderer<Statue> {
         pose.scale(1 / 32f, 1 / 32f, 1 / 32f);
         Brush b = new Brush(pose, buffers, light);
 
+        castle(b, color);
         b.box(-30, 0, -34, 30, 10, 34, 0x3B3D45);
         b.box(-24, 10, -28, 24, 22, 28, 0x4B4D55);
         b.box(24, 12, -18, 25.5f, 20, 18, color);
@@ -84,6 +85,26 @@ final class StatueRenderer extends EntityRenderer<Statue> {
         bar.box(-31, -3, -.6f, right, 3, .6f, e.team() == 0 ? 0x6EDE5C : 0xFF5A4A);
         pose.popPose();
         super.render(e, yaw, partial, pose, buffers, light);
+    }
+
+    /** замок позаду статуї: стіна з воротами, зубцями, вежами та прапорами */
+    private static void castle(Brush b, int color) {
+        float back = -(float) Statue.GATE * 32;
+        float front = back + 16, rear = back - 24;
+        for (int s = -1; s <= 1; s += 2) {
+            b.box(rear, 0, s * 22, front, 100, s * 120, 0x6A6D7C);
+            for (int row = 1; row < 6; row++) b.box(front, row * 16, s * 22, front + .5f, row * 16 + 1.2f, s * 120, 0x575A68);
+            b.box(rear - 6, 0, s * 120, front + 6, 140, s * 156, 0x7B7E8E);
+            for (int n = 0; n < 2; n++) b.box(rear - 6, 140, s * (120 + n * 22), front + 6, 154, s * (134 + n * 22), 0x8B8E9E);
+            b.box(front + 6, 96, s * 134, front + 7, 112, s * 142, 0xFFCF6B);
+            b.bone(back, 154, s * 138, back, 200, s * 138, 3, 0x3A2618);
+            b.box(back - 1, 178, s * 138, back + 1, 198, s * 166, color);
+        }
+        b.box(rear, 62, -22, front, 100, 22, 0x6A6D7C);
+        b.box(back - 2, 0, -22, back + 2, 62, 22, 0x2A2421);
+        for (int n = -3; n <= 3; n++) {
+            if (Math.abs(n) > 1) b.box(front - 6, 100, n * 34 - 8, front, 112, n * 34 + 8, 0x8B8E9E);
+        }
     }
 
     /** переможна поза: зброя піднята вгору */

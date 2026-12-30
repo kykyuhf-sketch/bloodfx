@@ -25,6 +25,7 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
 
     @Override
     public void render(Stickman e, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (e.hidden()) return;
         boolean dead = e.deathTime > 0 || e.isDeadOrDying();
         float facing = dead ? e.corpseYaw() : Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot);
         pose.pushPose();
@@ -35,7 +36,7 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         if (dead) corpse(b, e, (e.deathTime + partial) / 20f);
         else alive(b, e, partial);
         pose.popPose();
-        if (!dead) healthBar(e, pose, buffers);
+        if (!dead && !e.guard()) healthBar(e, pose, buffers);
         super.render(e, yaw, partial, pose, buffers, light);
     }
 
@@ -219,11 +220,11 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         if (e.headOff()) {
             float roll = Math.min(1, t / .8f);
             float x = hdx - 60 * roll;
-            float rest = floor(e, x - push, 0) + 7;
+            float rest = floor(e, x - push, 0) + (kind == Kind.GIANT ? 11 : 8);
             float y = hdy + (rest - hdy) * roll * roll + Mth.sin(roll * Mth.PI) * 30;
             b.push();
             b.move(x, y, roll * (r.nextFloat() * 24 - 12));
-            b.turn(roll * 7);
+            b.turn(roll * Mth.TWO_PI);
             b.head(kind, c);
             b.pop();
             b.cube(nx, ny + 1, 0, 4, 2, 4, 0x7A0404);
@@ -258,32 +259,38 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         b.curve(ax, ay, az, (ax + bx) / 2 + bend, (ay + by) / 2 - (Math.abs(ay - by) < 6 ? 0 : 3), (az + bz) / 2, bx, by, bz, 4.2f, color);
     }
 
+    /** зброя випадає з руки й лягає плазом: висота рахується по всій її довжині */
     private static void dropWeapon(Brush b, Stickman e, Kind kind, Random r, float t) {
         float vx = -(40 + r.nextFloat() * 60), vy = 120 + r.nextFloat() * 80, va = 5 + r.nextFloat() * 5;
-        float x = 14, y = 32, angle = 0, side = 6, step = .025f;
-        for (float s = 0; s < Math.min(t, 3); s += step) {
+        float x = 14, y = 32, angle = 0, side = 9, step = .025f;
+        // половина товщини лежачої зброї та її кінці вздовж руків'я
+        float thick = switch (kind) { case GIANT -> 12; case MAGE -> 5; case SPEAR -> 3.5f; default -> 3; };
+        float from = switch (kind) { case SPEAR -> -22; case MAGE -> -16; case SWORD -> -10; default -> -5; };
+        float to = switch (kind) { case SPEAR -> 57; case GIANT -> 46; case MAGE -> 42; case SWORD -> 38; case BOW -> 12; default -> 23; };
+        for (float s = 0; s < Math.min(t, 4); s += step) {
             vy -= 700 * step;
             x += vx * step;
             y += vy * step;
             angle += va * step;
-            side += 9 * step * (vy == 0 ? 0 : 1);
-            float rest = floor(e, x, side) + 2.8f;
-            if (y < rest && vy <= 0) {
+            if (vy > 0 || y > 60) continue;
+            float flat = Math.round(angle / Mth.PI) * Mth.PI, dir = Mth.cos(flat) >= 0 ? 1 : -1;
+            float rest = Math.max(floor(e, x + dir * from, side), floor(e, x + dir * to, side));
+            rest = Math.max(rest, floor(e, x + dir * (from + to) / 2, side)) + thick;
+            if (y < rest) {
                 y = rest;
-                vy = -vy * .35f;
-                vx *= .6f;
-                va *= .5f;
-                if (Math.abs(vy) < 40) {
-                    vy = 0;
-                    vx = 0;
-                    va = 0;
-                    angle = Math.round(angle / Mth.PI) * Mth.PI;
+                vy = -vy * .3f;
+                vx *= .5f;
+                va *= .4f;
+                if (Math.abs(vy) < 45) {
+                    angle = flat;
+                    break;
                 }
             }
         }
         b.push();
         b.move(x, y, side);
         b.turn(angle);
+        b.roll(Mth.HALF_PI * Math.min(1, t / .45f));
         b.weapon(kind);
         b.pop();
     }
@@ -294,7 +301,7 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         float speed = mode == 1 ? 90 + r.nextFloat() * 130 : 25 + r.nextFloat() * 60;
         float x = 13 - speed * (1 - (float) Math.exp(-1.2f * t)) / 1.2f;
         float fall = Math.min(1, t / .55f);
-        float ground = floor(e, x, -10);
+        float ground = Math.max(floor(e, x, -10), Math.max(floor(e, x - 11, -10), floor(e, x + 11, -10)));
         float y = 34 - (31 - ground) * fall * fall;
         b.push();
         if (mode == 0 || mode == 1 && t > 1.6f) {

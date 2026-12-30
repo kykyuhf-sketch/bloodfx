@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.UUID;
 
 public class Stickman extends PathfinderMob {
-    static final int CORPSE_TICKS = 260;
+    static final int MAX_CORPSES = 100;
     static final int ATTACK_TICKS = 9;
     static final int CUT = 0, ARROW = 1, SMASH = 2, BURN = 3;
 
@@ -40,7 +40,11 @@ public class Stickman extends PathfinderMob {
     private static final EntityDataAccessor<Integer> DEATH = SynchedEntityData.defineId(Stickman.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> CORPSE_YAW = SynchedEntityData.defineId(Stickman.class, EntityDataSerializers.FLOAT);
 
-    UUID home, enemyHome;
+    /** сховані в замку та шість лучників на стіні */
+    private static final EntityDataAccessor<Boolean> HIDDEN = SynchedEntityData.defineId(Stickman.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> GUARD = SynchedEntityData.defineId(Stickman.class, EntityDataSerializers.BOOLEAN);
+
+    UUID home, enemyHome, owner;
     int attackStart = -100;
     private int cooldown, swing, dig, summon;
     private LivingEntity victim;
@@ -70,12 +74,15 @@ public class Stickman extends PathfinderMob {
         entityData.define(BAG, 0);
         entityData.define(DEATH, 0);
         entityData.define(CORPSE_YAW, 0f);
+        entityData.define(HIDDEN, false);
+        entityData.define(GUARD, false);
     }
 
     void setup(Kind kind, int team, Statue own, Statue foe) {
         entityData.set(KIND, kind.ordinal());
         entityData.set(TEAM, team);
         home = own == null ? null : own.getUUID();
+        owner = own == null ? null : own.owner();
         enemyHome = foe == null ? null : foe.getUUID();
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(kind.hp);
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(kind.speed);
@@ -84,6 +91,13 @@ public class Stickman extends PathfinderMob {
         setPersistenceRequired();
     }
 
+    boolean hidden() { return entityData.get(HIDDEN); }
+    boolean guard() { return entityData.get(GUARD); }
+    void makeGuard() {
+        entityData.set(GUARD, true);
+        setNoGravity(true);
+    }
+    private boolean safe() { return hidden() || guard(); }
     Kind kind() { return Kind.of(entityData.get(KIND)); }
     int team() { return entityData.get(TEAM); }
     int arrows() { return entityData.get(ARROWS); }
@@ -98,10 +112,10 @@ public class Stickman extends PathfinderMob {
     public boolean removeWhenFarAway(double distance) { return false; }
 
     @Override
-    public boolean isPickable() { return isAlive() && super.isPickable(); }
+    public boolean isPickable() { return isAlive() && !safe() && super.isPickable(); }
 
     @Override
-    public boolean isPushable() { return isAlive() && super.isPushable(); }
+    public boolean isPushable() { return isAlive() && !safe() && super.isPushable(); }
 
     @Override
     public AABB getBoundingBoxForCulling() {
@@ -115,6 +129,11 @@ public class Stickman extends PathfinderMob {
         tag.putInt("Team", team());
         tag.putInt("Bag", bag());
         if (home != null) tag.putUUID("Home", home);
+        if (owner != null) tag.putUUID("Owner", owner);
+        tag.putBoolean("Hidden", hidden());
+        tag.putBoolean("Guard", guard());
+        tag.putInt("Death", entityData.get(DEATH));
+        tag.putFloat("CorpseYaw", corpseYaw());
         if (enemyHome != null) tag.putUUID("Foe", enemyHome);
     }
 
@@ -125,6 +144,11 @@ public class Stickman extends PathfinderMob {
         entityData.set(TEAM, tag.getInt("Team"));
         entityData.set(BAG, tag.getInt("Bag"));
         home = tag.hasUUID("Home") ? tag.getUUID("Home") : null;
+        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
+        entityData.set(HIDDEN, tag.getBoolean("Hidden"));
+        if (tag.getBoolean("Guard")) makeGuard();
+        entityData.set(DEATH, tag.getInt("Death"));
+        entityData.set(CORPSE_YAW, tag.getFloat("CorpseYaw"));
         enemyHome = tag.hasUUID("Foe") ? tag.getUUID("Foe") : null;
     }
 
@@ -136,7 +160,7 @@ public class Stickman extends PathfinderMob {
     }
 
     static boolean hostile(int team, Entity e) {
-        if (e instanceof Stickman s) return s.team() != team;
+        if (e instanceof Stickman s) return s.team() != team && !s.safe();
         if (e instanceof Statue s) return s.team() != team;
         return team == 1 && e instanceof Player p && !p.isCreative() && !p.isSpectator();
     }
@@ -202,6 +226,10 @@ public class Stickman extends PathfinderMob {
         if (swing > 0 && --swing == ATTACK_TICKS / 2) strike();
 
         Statue own = statue(home);
+        if (guard()) {
+            watch(own);
+            return;
+        }
         if (own == null) return;
         Statue foeStatue = statue(enemyHome);
         Kind k = kind();
@@ -209,6 +237,12 @@ public class Stickman extends PathfinderMob {
         Vec3 ahead = Vec3.directionFromRotation(0, own.getYRot());
         Vec3 side = new Vec3(-ahead.z, 0, ahead.x);
         double lane = (Math.floorMod(getUUID().hashCode(), 9) - 4) * 0.8;
+
+        if (order == Statue.CASTLE) {
+            if (!hidden() && walk(own.position().add(ahead.scale(-Statue.GATE)), 1.8)) entityData.set(HIDDEN, true);
+            return;
+        }
+        if (hidden()) entityData.set(HIDDEN, false);
 
         if (k == Kind.MINER) {
             mine(own, ahead, side, order);
@@ -230,6 +264,27 @@ public class Stickman extends PathfinderMob {
         }
         if (foe != null) fight(foe);
         else if (foeStatue != null) fight(foeStatue);
+    }
+
+    /** лучник на стіні замку: стріляє, поки військо сховане */
+    private void watch(Statue own) {
+        if (own == null || own.order() != Statue.CASTLE) {
+            discard();
+            return;
+        }
+        LivingEntity foe = null;
+        for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(32, 12, 32),
+                e -> e.isAlive() && !(e instanceof Statue) && hostile(team(), e))) {
+            if (foe == null || distanceToSqr(e) < distanceToSqr(foe)) foe = e;
+        }
+        if (foe == null) return;
+        face(foe);
+        if (cooldown <= 0) {
+            cooldown = 30 + random.nextInt(12);
+            swing = ATTACK_TICKS;
+            victim = foe;
+            level().broadcastEntityEvent(this, (byte) 70);
+        }
     }
 
     private void mine(Statue own, Vec3 ahead, Vec3 side, int order) {
@@ -290,8 +345,10 @@ public class Stickman extends PathfinderMob {
             Arrow arrow = new Arrow(level(), this);
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
             double dy = e.getY(0.5) - arrow.getY();
-            arrow.shoot(dx, dy + Math.sqrt(dx * dx + dz * dz) * 0.14, dz, 1.7f, 2f);
-            arrow.setBaseDamage(k.damage / 1.7);
+            double far = Math.sqrt(dx * dx + dz * dz);
+            float speed = guard() ? 2.2f : 1.7f;
+            arrow.shoot(dx, dy + (guard() ? far * far * 0.0055 : far * 0.14), dz, speed, 2f);
+            arrow.setBaseDamage(k.damage / speed);
             arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
             level().addFreshEntity(arrow);
             playSound(SoundEvents.ARROW_SHOOT, 0.7f, 1.1f);
@@ -325,6 +382,7 @@ public class Stickman extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (safe() && !source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)) return false;
         boolean done = super.hurt(source, amount);
         if (done && !level().isClientSide) {
             if (source.getDirectEntity() instanceof AbstractArrow) entityData.set(ARROWS, Math.min(8, arrows() + 1));
@@ -354,11 +412,12 @@ public class Stickman extends PathfinderMob {
             entityData.set(DEATH, pose | (cause << 4) | ((off ? 1 : 0) << 6) | (random.nextInt(1 << 20) << 7));
         }
         super.die(source);
+        if (owner != null && level() instanceof ServerLevel server) Battle.trim(server, owner);
     }
 
     @Override
     protected void tickDeath() {
         deathTime++;
-        if (!level().isClientSide && deathTime >= CORPSE_TICKS && !isRemoved()) remove(Entity.RemovalReason.KILLED);
+        // тіло лежить, доки битву не приберуть
     }
 }

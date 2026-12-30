@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -19,11 +20,14 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 final class Battle {
-    static final int START = 0, STOP = 1, HIRE = 2, ORDER = 3;
+    static final int START = 0, STOP = 1, HIRE = 2, ORDER = 3, FOOD = 4;
+    static final int FOOD_COST = 20;
     private static final double LENGTH = 40;
 
     @SubscribeEvent
@@ -38,9 +42,33 @@ final class Battle {
                 }
                 return 1;
             })))
+            .then(Commands.literal("castle").executes(c -> { action(c.getSource().getPlayerOrException(), ORDER, Statue.CASTLE); return 1; }))
             .then(Commands.literal("retreat").executes(c -> { action(c.getSource().getPlayerOrException(), ORDER, Statue.RETREAT); return 1; }))
             .then(Commands.literal("defend").executes(c -> { action(c.getSource().getPlayerOrException(), ORDER, Statue.DEFEND); return 1; }))
             .then(Commands.literal("attack").executes(c -> { action(c.getSource().getPlayerOrException(), ORDER, Statue.ATTACK); return 1; })));
+    }
+
+    /** по гравцю бійці б'ють у 6 разів слабше */
+    @SubscribeEvent
+    public static void softer(LivingHurtEvent event) {
+        if (event.getEntity() instanceof Player && event.getSource().getEntity() instanceof Stickman) {
+            event.setAmount(event.getAmount() / 6f);
+        }
+    }
+
+    /** шість лучників на стіні, по три з кожного боку від статуї */
+    static void guards(ServerLevel level, Statue own, Statue foe) {
+        Vec3 ahead = Vec3.directionFromRotation(0, own.getYRot());
+        for (double side : new double[] {-3.4, -2.6, -1.8, 1.8, 2.6, 3.4}) {
+            Stickman s = CoalClans.STICKMAN.get().create(level);
+            if (s == null) return;
+            s.setup(Kind.BOW, own.team(), own, foe);
+            s.makeGuard();
+            double x = own.getX() - ahead.x * Statue.GATE - ahead.z * side;
+            double z = own.getZ() - ahead.z * Statue.GATE + ahead.x * side;
+            s.moveTo(x, own.getY() + 3.15, z, own.getYRot(), 0);
+            level.addFreshEntity(s);
+        }
     }
 
     /** свої не б'ють своїх */
@@ -113,9 +141,27 @@ final class Battle {
     private static List<Stickman> units(ServerLevel level, Statue own) {
         List<Stickman> out = new ArrayList<>();
         for (var e : level.getAllEntities()) {
-            if (e instanceof Stickman s && s.isAlive() && own.getUUID().equals(s.home)) out.add(s);
+            if (e instanceof Stickman s && s.isAlive() && !s.guard() && own.getUUID().equals(s.home)) out.add(s);
         }
         return out;
+    }
+
+    private static void sweep(ServerLevel level, ServerPlayer player, boolean dead) {
+        List<Stickman> found = new ArrayList<>();
+        for (var e : level.getAllEntities()) {
+            if (e instanceof Stickman s && player.getUUID().equals(s.owner) && (dead || s.isAlive())) found.add(s);
+        }
+        found.forEach(Stickman::discard);
+    }
+
+    /** щоб світ не гальмував, лишаємо не більше 100 найсвіжіших тіл */
+    static void trim(ServerLevel level, UUID owner) {
+        List<Stickman> bodies = new ArrayList<>();
+        for (var e : level.getAllEntities()) {
+            if (e instanceof Stickman s && !s.isAlive() && owner.equals(s.owner)) bodies.add(s);
+        }
+        bodies.sort(Comparator.comparingInt((Stickman s) -> s.deathTime).reversed());
+        for (int i = 0; i < bodies.size() - Stickman.MAX_CORPSES; i++) bodies.get(i).discard();
     }
 
     static int army(ServerLevel level, Statue own) {
@@ -167,6 +213,7 @@ final class Battle {
         List<Statue> mine = statues(level, player);
         if (action == START) {
             clear(level, mine);
+            sweep(level, player, true);
             removeMerchants(level, player);
             float yaw = Math.round(player.getYRot() / 90f) * 90f;
             Vec3 ahead = Vec3.directionFromRotation(0, yaw);
@@ -198,14 +245,15 @@ final class Battle {
         }
         if (action == STOP) {
             clear(level, mine);
+            sweep(level, player, true);
             removeMerchants(level, player);
             disarm(player);
             say(player, "§7Битву прибрано.");
             return;
         }
         Merchant mage = merchant(level, player);
-        if (action == HIRE && (mage == null || mage.distanceToSqr(player) > 8 * 8)) {
-            say(player, "§cКартки продає маг-крамар біля твоєї статуї. Підійди до нього.");
+        if ((action == HIRE || action == FOOD) && (mage == null || mage.distanceToSqr(player) > 8 * 8)) {
+            say(player, "§cКартки та їжу продає маг-крамар біля твоєї статуї. Підійди до нього.");
             return;
         }
         Statue ours = null, theirs = null;
@@ -218,7 +266,16 @@ final class Battle {
             return;
         }
         if (action == ORDER) {
-            ours.setOrder(Math.max(0, Math.min(2, value)));
+            if (value == Statue.CASTLE) ours.castle(level, theirs);
+            else ours.setOrder(Math.max(0, Math.min(2, value)));
+        } else if (action == FOOD) {
+            if (ours.gold() < FOOD_COST) say(player, "§cБракує золота: їжа коштує " + FOOD_COST + ".");
+            else {
+                ours.setGold(ours.gold() - FOOD_COST);
+                ItemStack food = new ItemStack(Items.COOKED_BEEF, 8);
+                food.getOrCreateTag().putBoolean(GEAR, true);
+                player.getInventory().add(food);
+            }
         } else if (action == HIRE) {
             Kind k = Kind.of(value);
             if (k == Kind.MINION) return;
@@ -250,7 +307,7 @@ final class Battle {
         level.playSound(null, player.blockPosition(), win ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.WITHER_DEATH,
             SoundSource.PLAYERS, 1, 1);
         say(player, win ? "§a§lПеремога! §rДалі рівень " + battleLevel(player) + ": /clans start" : "§c§lПоразка. §rСпробуй ще раз: /clans start");
-        for (Statue s : statues(level, player)) units(level, s).forEach(Stickman::discard);
+        sweep(level, player, false);
         for (Statue s : statues(level, player)) s.discard();
         removeMerchants(level, player);
         disarm(player);

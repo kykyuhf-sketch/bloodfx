@@ -20,7 +20,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class Statue extends Mob {
-    static final int RETREAT = 0, DEFEND = 1, ATTACK = 2;
+    static final int RETREAT = 0, DEFEND = 1, ATTACK = 2, CASTLE = 3;
+    /** відстань до воріт замку позаду статуї */
+    static final double GATE = 4.5;
 
     private static final EntityDataAccessor<Integer> TEAM = SynchedEntityData.defineId(Statue.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> GOLD = SynchedEntityData.defineId(Statue.class, EntityDataSerializers.INT);
@@ -33,6 +35,7 @@ public class Statue extends Mob {
     UUID enemy;
     private int level = 1, wait = 80;
     private float bank;
+    private int calm;
 
     public Statue(EntityType<? extends Statue> type, Level world) {
         super(type, world);
@@ -95,7 +98,7 @@ public class Statue extends Mob {
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        return super.getBoundingBoxForCulling().inflate(6);
+        return super.getBoundingBoxForCulling().inflate(10);
     }
 
     @Override
@@ -154,7 +157,27 @@ public class Statue extends Mob {
             Battle.spawn(server, pick, this, ours);
         }
         int fighters = Battle.army(server, this) - Battle.count(server, this, Kind.MINER);
+        // слабкий ворог ховається в замок, коли ми підійшли близько
+        int theirs = Battle.army(server, ours) - Battle.count(server, ours, Kind.MINER);
+        boolean close = !server.getEntitiesOfClass(Stickman.class, getBoundingBox().inflate(14),
+            s -> s.isAlive() && s.team() == 0 && s.kind() != Kind.MINER).isEmpty();
+        boolean weak = fighters <= 4 && theirs > fighters;
+        if (order() == CASTLE) {
+            calm = close ? 0 : calm + 1;
+            if (weak && calm < 3) return;
+        }
+        if (weak && close) {
+            calm = 0;
+            castle(server, this);
+            return;
+        }
         setOrder(fighters > 2 + level % 3 ? ATTACK : DEFEND);
+    }
+
+    void castle(ServerLevel server, Statue foe) {
+        if (order() == CASTLE) return;
+        setOrder(CASTLE);
+        Battle.guards(server, this, foe);
     }
 
     @Override
