@@ -133,7 +133,7 @@ public class Statue extends Mob {
                 && server.getPlayerByUUID(owner()) instanceof ServerPlayer p && p.distanceToSqr(this) < 96 * 96) {
             int army = Battle.army(server, this);
             p.displayClientMessage(Component.literal("§6Золото " + gold() + "§r  |  Рівень " + level + "  |  Воїнів " + army
-                + "/20  |  Тотем " + (int) getHealth() + "  |  §eG§r меню"), true);
+                + "/20  |  Статуя " + (int) getHealth() + "  |  §eG§r накази, крамниця біля мага"), true);
         }
     }
 

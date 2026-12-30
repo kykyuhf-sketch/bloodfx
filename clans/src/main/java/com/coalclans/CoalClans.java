@@ -22,6 +22,9 @@ public class CoalClans {
     static final RegistryObject<EntityType<Statue>> STATUE = ENTITIES.register("statue",
         () -> EntityType.Builder.of(Statue::new, MobCategory.MISC).sized(1.6f, 4.2f).clientTrackingRange(10).build("statue"));
 
+    static final RegistryObject<EntityType<Merchant>> MERCHANT = ENTITIES.register("merchant",
+        () -> EntityType.Builder.of(Merchant::new, MobCategory.MISC).sized(0.7f, 1.8f).clientTrackingRange(10).build("merchant"));
+
     public CoalClans() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         ENTITIES.register(bus);
@@ -33,5 +36,6 @@ public class CoalClans {
     private void attributes(EntityAttributeCreationEvent event) {
         event.put(STICKMAN.get(), Stickman.attributes().build());
         event.put(STATUE.get(), Statue.attributes().build());
+        event.put(MERCHANT.get(), net.minecraft.world.entity.Mob.createMobAttributes().build());
     }
 }

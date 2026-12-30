@@ -9,6 +9,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -26,7 +29,7 @@ final class Battle {
     @SubscribeEvent
     public static void commands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("clans")
-            .then(Commands.literal("start").executes(c -> { action(c.getSource().getPlayerOrException(), START, 0); return 1; }))
+            .then(Commands.literal("start").executes(c -> { action(c.getSource().getPlayerOrException(), START, Kind.GIANT.ordinal() * 8); return 1; }))
             .then(Commands.literal("stop").executes(c -> { action(c.getSource().getPlayerOrException(), STOP, 0); return 1; }))
             .then(Commands.literal("hire").then(Commands.argument("kind", StringArgumentType.word()).executes(c -> {
                 String name = StringArgumentType.getString(c, "kind").toUpperCase(Locale.ROOT);
@@ -43,11 +46,60 @@ final class Battle {
     /** свої не б'ють своїх */
     @SubscribeEvent
     public static void friendlyFire(LivingAttackEvent event) {
+        if (event.getSource().getEntity() instanceof Player
+                && (event.getEntity() instanceof Stickman own && own.team() == 0)) {
+            event.setCanceled(true);
+            return;
+        }
         if (!(event.getSource().getEntity() instanceof Stickman by)) return;
         boolean ally = event.getEntity() instanceof Stickman s && s.team() == by.team()
             || event.getEntity() instanceof Statue t && t.team() == by.team()
             || event.getEntity() instanceof Player && by.team() == 0;
         if (ally) event.setCanceled(true);
+    }
+
+    private static final String GEAR = "coalclans";
+
+    private static boolean isGear(ItemStack stack) {
+        return stack.getTag() != null && stack.getTag().getBoolean(GEAR);
+    }
+
+    private static void arm(ServerPlayer player) {
+        disarm(player);
+        ItemStack[] kit = {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.ARROW, 64),
+            new ItemStack(Items.SHIELD), new ItemStack(Items.COOKED_BEEF, 16)};
+        for (ItemStack stack : kit) {
+            stack.getOrCreateTag().putBoolean(GEAR, true);
+            player.getInventory().add(stack);
+        }
+    }
+
+    private static void disarm(ServerPlayer player) {
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (isGear(inventory.getItem(i))) inventory.setItem(i, ItemStack.EMPTY);
+        }
+    }
+
+    /** бойове спорядження не випадає після смерті */
+    @SubscribeEvent
+    public static void drops(LivingDropsEvent event) {
+        if (event.getEntity() instanceof Player) event.getDrops().removeIf(item -> isGear(item.getItem()));
+    }
+
+    private static Merchant merchant(ServerLevel level, ServerPlayer player) {
+        for (var e : level.getAllEntities()) {
+            if (e instanceof Merchant m && player.getUUID().equals(m.owner)) return m;
+        }
+        return null;
+    }
+
+    private static void removeMerchants(ServerLevel level, ServerPlayer player) {
+        List<Merchant> found = new ArrayList<>();
+        for (var e : level.getAllEntities()) {
+            if (e instanceof Merchant m && player.getUUID().equals(m.owner)) found.add(m);
+        }
+        found.forEach(Merchant::discard);
     }
 
     private static List<Statue> statues(ServerLevel level, ServerPlayer player) {
@@ -115,6 +167,7 @@ final class Battle {
         List<Statue> mine = statues(level, player);
         if (action == START) {
             clear(level, mine);
+            removeMerchants(level, player);
             float yaw = Math.round(player.getYRot() / 90f) * 90f;
             Vec3 ahead = Vec3.directionFromRotation(0, yaw);
             double x = player.getX() + ahead.x * 3, z = player.getZ() + ahead.z * 3;
@@ -122,18 +175,37 @@ final class Battle {
             Statue ours = raise(level, player, 0, x, z, yaw, battle);
             Statue theirs = raise(level, player, 1, x + ahead.x * LENGTH, z + ahead.z * LENGTH, yaw + 180, battle);
             if (ours == null || theirs == null) return;
+            ours.style(value);
+            int color = (value % 8 + 1 + level.random.nextInt(5)) % 6;
+            theirs.style(level.random.nextInt(6) * 8 + color);
+            Merchant mage = CoalClans.MERCHANT.get().create(level);
+            if (mage != null) {
+                double mx = x + ahead.x - ahead.z * 4, mz = z + ahead.z + ahead.x * 4;
+                mage.owner = player.getUUID();
+                mage.moveTo(mx, ground(level, mx, mz), mz, yaw + 90, 0);
+                level.addFreshEntity(mage);
+            }
+            arm(player);
+            if (player.isCreative()) say(player, "§eУ творчому режимі вороги вас не чіпають: /gamemode survival");
             ours.enemy = theirs.getUUID();
             theirs.enemy = ours.getUUID();
             for (int i = 0; i < 2; i++) {
                 spawn(level, Kind.MINER, ours, theirs);
                 spawn(level, Kind.MINER, theirs, ours);
             }
-            say(player, "§6Вугільні клани: рівень " + battle + ". Зруйнуй червоний тотем! §7(G — меню)");
+            say(player, "§6Вугільні клани: рівень " + battle + ". Зруйнуй ворожу статую! §7Картки бійців — у мага-крамаря біля твоєї статуї (G).");
             return;
         }
         if (action == STOP) {
             clear(level, mine);
+            removeMerchants(level, player);
+            disarm(player);
             say(player, "§7Битву прибрано.");
+            return;
+        }
+        Merchant mage = merchant(level, player);
+        if (action == HIRE && (mage == null || mage.distanceToSqr(player) > 8 * 8)) {
+            say(player, "§cКартки продає маг-крамар біля твоєї статуї. Підійди до нього.");
             return;
         }
         Statue ours = null, theirs = null;
@@ -180,6 +252,8 @@ final class Battle {
         say(player, win ? "§a§lПеремога! §rДалі рівень " + battleLevel(player) + ": /clans start" : "§c§lПоразка. §rСпробуй ще раз: /clans start");
         for (Statue s : statues(level, player)) units(level, s).forEach(Stickman::discard);
         for (Statue s : statues(level, player)) s.discard();
+        removeMerchants(level, player);
+        disarm(player);
     }
 
     private Battle() {}
