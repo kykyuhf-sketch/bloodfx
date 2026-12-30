@@ -9,6 +9,7 @@ jobs:
         include:
           - { name: bloodfx-jar, dir: . }
           - { name: nightfall-horror-jar, dir: horror }
+          - { name: coal-clans-jar, dir: clans }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

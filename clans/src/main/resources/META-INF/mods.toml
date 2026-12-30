@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All rights reserved"
+[[mods]]
+modId="coalclans"
+version="1.0.0"
+displayName="Вугільні клани"
+description="Битви стікменів: копачі, військо, тотеми та криваві анімації смерті."
