@@ -30,7 +30,8 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "bloodfx", value = Dist.CLIENT)
 public final class ClientEvents {
 
-    private static ResourceLocation skin(LivingEntity e) {
+    /** Zombies and husks are rebuilt from cubes; every other mob is handled by {@link Mobs}. */
+    static ResourceLocation skin(LivingEntity e) {
         if (e.getType() == EntityType.ZOMBIE) return new ResourceLocation("textures/entity/zombie/zombie.png");
         if (e.getType() == EntityType.HUSK) return new ResourceLocation("textures/entity/zombie/husk.png");
         return null;

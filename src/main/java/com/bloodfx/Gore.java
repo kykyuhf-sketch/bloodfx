@@ -25,6 +25,7 @@ final class Gore {
     static void clear() {
         LIVING.clear();
         CORPSES.clear();
+        Mobs.clear();
         DEBRIS.clear();
         Blood.clear();
         Guts.clear();
@@ -229,7 +230,7 @@ final class Gore {
         Blood.tick(level);
     }
 
-    private static void add(Debris debris) {
+    static void add(Debris debris) {
         if (DEBRIS.size() >= MAX_DEBRIS) DEBRIS.remove(0);
         DEBRIS.add(debris);
     }

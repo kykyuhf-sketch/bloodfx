@@ -31,13 +31,16 @@ final class Blood {
     };
     private static final int MAX_DROPS = 900, MAX_STAINS = 500;
     private static final RandomSource RANDOM = RandomSource.create();
+    static final int RED = 0x820404;
 
     private static final class Drop {
         Vec3 pos, old, vel;
         final float width;
+        final int color;
         int age;
 
-        Drop(Vec3 pos, Vec3 vel) {
+        Drop(Vec3 pos, Vec3 vel, int color) {
+            this.color = color;
             this.pos = pos;
             this.old = pos;
             this.vel = vel;
@@ -50,6 +53,7 @@ final class Blood {
         final Direction face;
         final float angle, target, lift;
         final int texture;
+        int color = RED;
         float size;
         int age;
 
@@ -94,14 +98,22 @@ final class Blood {
     }
 
     static void drop(Vec3 at, Vec3 vel) {
+        drop(at, vel, RED);
+    }
+
+    static void drop(Vec3 at, Vec3 vel, int color) {
         if (DROPS.size() >= MAX_DROPS) DROPS.remove(0);
-        DROPS.add(new Drop(at, vel));
+        DROPS.add(new Drop(at, vel, color));
     }
 
     static void splash(Vec3 at, Vec3 push, int count, double spread) {
+        splash(at, push, count, spread, RED);
+    }
+
+    static void splash(Vec3 at, Vec3 push, int count, double spread, int color) {
         for (int n = 0; n < count; n++)
             drop(at.add(random(0.08), random(0.08), random(0.08)),
-                push.scale(0.4 + RANDOM.nextDouble()).add(random(spread), random(spread) + spread * 0.5, random(spread)));
+                push.scale(0.4 + RANDOM.nextDouble()).add(random(spread), random(spread) + spread * 0.5, random(spread)), color);
     }
 
     static void spurt(Body body, Part part, float x, float y, float z) {
@@ -109,8 +121,15 @@ final class Blood {
     }
 
     static void pool(ClientLevel level, Vec3 from, float target) {
+        pool(level, from, target, RED);
+    }
+
+    static void pool(ClientLevel level, Vec3 from, float target, int color) {
         BlockHitResult hit = clip(level, from.add(0, 0.5, 0), from.add(0, -2, 0));
-        if (hit != null) add(new Stain(hit.getLocation(), Direction.UP, 0.15f, target, 3));
+        if (hit == null) return;
+        Stain stain = new Stain(hit.getLocation(), Direction.UP, 0.15f, target, 3);
+        stain.color = color;
+        add(stain);
     }
 
     private static BlockHitResult clip(ClientLevel level, Vec3 from, Vec3 to) {
@@ -150,7 +169,9 @@ final class Blood {
             if (hit != null) {
                 if (RANDOM.nextInt(3) != 0) {
                     float size = 0.05f + d.width * 4 + RANDOM.nextFloat() * 0.12f;
-                    add(new Stain(hit.getLocation(), hit.getDirection(), size, size, RANDOM.nextInt(3)));
+                    Stain stain = new Stain(hit.getLocation(), hit.getDirection(), size, size, RANDOM.nextInt(3));
+                    stain.color = d.color;
+                    add(stain);
                 }
                 DROPS.remove(n);
             } else {
@@ -182,12 +203,12 @@ final class Blood {
                 Vec3 c = s.pos.add(normal.scale(s.lift)).subtract(camera);
                 int light = LevelRenderer.getLightColor(level, BlockPos.containing(s.pos.add(normal.scale(0.1))));
                 float fresh = Math.max(0f, 1f - s.age / 600f); // blood dries darker
-                int red = (int) (70 + 60 * fresh);
+                int color = shade(s.color, 0.55f + 0.45f * fresh);
                 int alpha = s.age > 2200 ? (2400 - s.age) * 235 / 200 : 235;
-                vertex(out, m, n, c.subtract(u).subtract(v), 0, 0, red, alpha, light, normal);
-                vertex(out, m, n, c.add(u).subtract(v), 1, 0, red, alpha, light, normal);
-                vertex(out, m, n, c.add(u).add(v), 1, 1, red, alpha, light, normal);
-                vertex(out, m, n, c.subtract(u).add(v), 0, 1, red, alpha, light, normal);
+                vertex(out, m, n, c.subtract(u).subtract(v), 0, 0, color, alpha, light, normal);
+                vertex(out, m, n, c.add(u).subtract(v), 1, 0, color, alpha, light, normal);
+                vertex(out, m, n, c.add(u).add(v), 1, 1, color, alpha, light, normal);
+                vertex(out, m, n, c.subtract(u).add(v), 0, 1, color, alpha, light, normal);
             }
         }
         VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(Cubes.WHITE));
@@ -198,17 +219,21 @@ final class Blood {
             Vec3 side = d.vel.cross(camera.subtract(head)).normalize().scale(d.width);
             if (side.lengthSqr() < 1e-8) continue;
             int light = LevelRenderer.getLightColor(level, BlockPos.containing(head));
-            vertex(out, m, n, head.add(side).subtract(camera), 0, 0, 120, 240, light, up);
-            vertex(out, m, n, head.subtract(side).subtract(camera), 1, 0, 120, 240, light, up);
-            vertex(out, m, n, tail.subtract(side.scale(0.3)).subtract(camera), 1, 1, 95, 150, light, up);
-            vertex(out, m, n, tail.add(side.scale(0.3)).subtract(camera), 0, 1, 95, 150, light, up);
+            vertex(out, m, n, head.add(side).subtract(camera), 0, 0, d.color, 240, light, up);
+            vertex(out, m, n, head.subtract(side).subtract(camera), 1, 0, d.color, 240, light, up);
+            vertex(out, m, n, tail.subtract(side.scale(0.3)).subtract(camera), 1, 1, shade(d.color, 0.8f), 150, light, up);
+            vertex(out, m, n, tail.add(side.scale(0.3)).subtract(camera), 0, 1, shade(d.color, 0.8f), 150, light, up);
         }
     }
 
+    private static int shade(int color, float f) {
+        return (int) ((color >> 16 & 255) * f) << 16 | (int) ((color >> 8 & 255) * f) << 8 | (int) ((color & 255) * f);
+    }
+
     private static void vertex(VertexConsumer out, Matrix4f m, Matrix3f n, Vec3 p, float u, float v,
-                               int red, int alpha, int light, Vec3 normal) {
+                               int color, int alpha, int light, Vec3 normal) {
         out.vertex(m, (float) p.x, (float) p.y, (float) p.z)
-           .color(red, 4, 4, alpha)
+           .color(color >> 16 & 255, color >> 8 & 255, color & 255, alpha)
            .uv(u, v)
            .overlayCoords(OverlayTexture.NO_OVERLAY)
            .uv2(light)

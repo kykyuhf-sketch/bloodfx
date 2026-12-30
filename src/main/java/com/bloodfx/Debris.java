@@ -21,6 +21,7 @@ final class Debris {
     boolean resting;
     /** Organs drip while flying and leave a stain where they land. */
     boolean wet;
+    int blood = Blood.RED;
 
     Debris(List<Cube> cubes, float size, ResourceLocation texture, Vec3 pos, Vec3 vel, float spin) {
         this.cubes = cubes;
@@ -46,7 +47,7 @@ final class Debris {
             if (vel.y < 0 && !blocked(level, new Vec3(next.x, pos.y, next.z))) {
                 resting = true;
                 vel = Vec3.ZERO;
-                if (wet) Blood.pool(level, pos, 0.55f);
+                if (wet) Blood.pool(level, pos, 0.55f, blood);
             } else {
                 vel = new Vec3(-vel.x * 0.3, Math.min(vel.y, 0), -vel.z * 0.3);
             }
@@ -54,7 +55,7 @@ final class Debris {
         }
         pos = next;
         angle += spin;
-        if (wet && age % 2 == 0) Blood.drop(pos, vel.scale(0.3));
+        if (wet && age % 2 == 0) Blood.drop(pos, vel.scale(0.3), blood);
     }
 
     private static boolean blocked(ClientLevel level, Vec3 p) {
