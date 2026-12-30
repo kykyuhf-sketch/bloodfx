@@ -40,7 +40,7 @@ final class ScareRender {
         // height of the middle of each face, in model pixels
         float middle = name.equals("crawler") ? -1 : name.equals("stalker") ? -3 : -2;
 
-        float scale = h * (0.55f + 0.75f * lunge * lunge + 0.012f * time);
+        float scale = h * (0.55f + 0.75f * lunge * lunge + 0.012f * Math.min(time, 8f));
         PoseStack pose = g.pose();
         pose.pushPose();
         pose.translate(w / 2f + Mth.sin(time * 7.3f) * 6, h * 0.52f + Mth.cos(time * 9.1f) * 6, 700);
