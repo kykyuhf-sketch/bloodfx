@@ -165,6 +165,31 @@ public final class ClientEvents {
         pose.popPose();
     }
 
+    private static void limb(Debris d, PoseStack pose, VertexConsumer out, Vec3 at, int light, float partial) {
+        var center = d.limb.center();
+        var size = new org.joml.Vector3f(d.limb.max).sub(d.limb.min);
+        // lying down: the long side of a leg or arm ends up flat on the floor
+        boolean tall = size.y > size.z;
+        float thickness = (tall ? Math.min(size.z, size.y) : size.y) * d.scale;
+        pose.pushPose();
+        pose.translate(at.x, at.y + thickness / 2, at.z);
+        pose.mulPose(Axis.YP.rotationDegrees(180 - d.yaw));
+        pose.mulPose(Axis.XP.rotation(d.resting ? (tall ? Mth.HALF_PI : 0) : Mth.lerp(partial, d.oldAngle, d.angle)));
+        pose.scale(-d.scale, -d.scale, d.scale);
+        pose.translate(-center.x, -center.y, -center.z);
+        for (int i = 0; i < d.limb.parts.size(); i++) {
+            var part = d.limb.parts.get(i);
+            var current = part.storePose();
+            boolean visible = part.visible;
+            part.loadPose(d.poses[i]);
+            part.visible = true;
+            part.render(pose, out, light, OverlayTexture.NO_OVERLAY);
+            part.loadPose(current);
+            part.visible = visible;
+        }
+        pose.popPose();
+    }
+
     @SubscribeEvent
     public static void world(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
@@ -182,6 +207,10 @@ public final class ClientEvents {
             Vec3 at = d.old.lerp(d.pos, partial);
             int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(at.add(0, 0.1, 0)));
             VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(d.texture));
+            if (d.limb != null) {
+                limb(d, pose, out, at.subtract(camera), light, partial);
+                continue;
+            }
             pose.pushPose();
             pose.translate(at.x - camera.x, at.y - camera.y + d.size / 2, at.z - camera.z);
             pose.mulPose(Axis.XP.rotation(Mth.lerp(partial, d.oldAngle, d.angle)));

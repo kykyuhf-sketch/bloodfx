@@ -26,6 +26,7 @@ final class Gore {
         LIVING.clear();
         CORPSES.clear();
         Mobs.clear();
+        Sever.clear();
         DEBRIS.clear();
         Blood.clear();
         Guts.clear();

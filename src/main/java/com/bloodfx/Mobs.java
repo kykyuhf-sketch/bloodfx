@@ -63,6 +63,15 @@ public final class Mobs {
         return FLESH;
     }
 
+    static boolean cuttable(LivingEntity e) {
+        Kind k = kind(e);
+        return k.organs || k.bones;
+    }
+
+    static int blood(LivingEntity e) {
+        return kind(e).blood;
+    }
+
     static void clear() {
         HURT.clear();
         HEALTH.clear();
@@ -132,6 +141,9 @@ public final class Mobs {
             Blood.splash(center, Vec3.ZERO, 40 + (int) (volume * 30), 0.16, kind.blood);
             Blood.pool(level, center, 0.8f + e.getBbWidth(), kind.blood);
         }
+        // death tears off a limb or two
+        if (cuttable(e))
+            for (int i = 0; i < 1 + RANDOM.nextInt(2); i++) Sever.cut(e, null, null, kind.blood);
         if (kind.organs) {
             organ(center, Part.HEART, 2, size, kind.blood);
             organ(center, Part.LUNG, 3, size, kind.blood);

@@ -22,6 +22,10 @@ final class Debris {
     /** Organs drip while flying and leave a stain where they land. */
     boolean wet;
     int blood = Blood.RED;
+    /** Set when the piece is a limb cut from a mob's model. */
+    Sever.Limb limb;
+    net.minecraft.client.model.geom.PartPose[] poses;
+    float yaw, scale = 1f;
 
     Debris(List<Cube> cubes, float size, ResourceLocation texture, Vec3 pos, Vec3 vel, float spin) {
         this.cubes = cubes;
