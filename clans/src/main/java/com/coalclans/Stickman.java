@@ -1,6 +1,5 @@
 package com.coalclans;
 
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -24,7 +23,6 @@ import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 import java.util.List;
 import java.util.UUID;
@@ -330,10 +328,6 @@ public class Stickman extends PathfinderMob {
         boolean done = super.hurt(source, amount);
         if (done && !level().isClientSide) {
             if (source.getDirectEntity() instanceof AbstractArrow) entityData.set(ARROWS, Math.min(8, arrows() + 1));
-            if (level() instanceof ServerLevel server) {
-                server.sendParticles(new DustParticleOptions(new Vector3f(0.4f, 0.01f, 0.01f), 1.1f),
-                    getX(), getY(0.6), getZ(), 14, 0.18, 0.25, 0.18, 0);
-            }
         }
         return done;
     }
@@ -365,20 +359,6 @@ public class Stickman extends PathfinderMob {
     @Override
     protected void tickDeath() {
         deathTime++;
-        if (level().isClientSide) bleed();
-        else if (deathTime >= CORPSE_TICKS && !isRemoved()) remove(Entity.RemovalReason.KILLED);
-    }
-
-    /** кров, що б'є з шиї, коли голову відрубано */
-    private void bleed() {
-        if (!headOff() || deathTime > 28 || (deathTime & 3) == 3) return;
-        float[] v = Poses.sample(deathPose(), deathTime / 20f);
-        double unit = kind().scale / 32.0;
-        Vec3 ahead = Vec3.directionFromRotation(0, corpseYaw());
-        double x = getX() + ahead.x * v[2] * unit, y = getY() + v[3] * unit, z = getZ() + ahead.z * v[2] * unit;
-        for (int i = 0; i < 5; i++) {
-            level().addParticle(new DustParticleOptions(new Vector3f(0.45f, 0f, 0f), 1.3f),
-                x + (random.nextDouble() - 0.5) * 0.2, y + random.nextDouble() * 0.35, z + (random.nextDouble() - 0.5) * 0.2, 0, 0, 0);
-        }
+        if (!level().isClientSide && deathTime >= CORPSE_TICKS && !isRemoved()) remove(Entity.RemovalReason.KILLED);
     }
 }

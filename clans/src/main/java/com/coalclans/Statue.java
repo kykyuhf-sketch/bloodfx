@@ -27,6 +27,9 @@ public class Statue extends Mob {
     private static final EntityDataAccessor<Integer> ORDER = SynchedEntityData.defineId(Statue.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(Statue.class, EntityDataSerializers.OPTIONAL_UUID);
 
+    private static final EntityDataAccessor<Integer> STYLE = SynchedEntityData.defineId(Statue.class, EntityDataSerializers.INT);
+    static final int[] COLORS = {0x2C4F70, 0x7D1C16, 0x2E9E55, 0x8E44AD, 0xD99A1E, 0x16A3A3};
+
     UUID enemy;
     private int level = 1, wait = 80;
     private float bank;
@@ -49,6 +52,7 @@ public class Statue extends Mob {
         entityData.define(GOLD, 0);
         entityData.define(ORDER, DEFEND);
         entityData.define(OWNER, Optional.empty());
+        entityData.define(STYLE, Kind.GIANT.ordinal() * 8);
     }
 
     void setup(int team, UUID owner, int battleLevel, float yaw) {
@@ -65,6 +69,10 @@ public class Statue extends Mob {
         setPersistenceRequired();
     }
 
+    /** тип статуї * 8 + номер кольору */
+    void style(int style) { entityData.set(STYLE, style); }
+    Kind statueKind() { return Kind.of(entityData.get(STYLE) / 8); }
+    int color() { return COLORS[Math.floorMod(entityData.get(STYLE) % 8, COLORS.length)]; }
     int team() { return entityData.get(TEAM); }
     int gold() { return entityData.get(GOLD); }
     int order() { return entityData.get(ORDER); }
@@ -97,6 +105,7 @@ public class Statue extends Mob {
         tag.putInt("Gold", gold());
         tag.putInt("Order", order());
         tag.putInt("Battle", level);
+        tag.putInt("Style", entityData.get(STYLE));
         if (owner() != null) tag.putUUID("Owner", owner());
         if (enemy != null) tag.putUUID("Enemy", enemy);
     }
@@ -108,6 +117,7 @@ public class Statue extends Mob {
         entityData.set(GOLD, tag.getInt("Gold"));
         entityData.set(ORDER, tag.getInt("Order"));
         level = Math.max(1, tag.getInt("Battle"));
+        if (tag.contains("Style")) style(tag.getInt("Style"));
         if (tag.hasUUID("Owner")) entityData.set(OWNER, Optional.of(tag.getUUID("Owner")));
         if (tag.hasUUID("Enemy")) enemy = tag.getUUID("Enemy");
     }

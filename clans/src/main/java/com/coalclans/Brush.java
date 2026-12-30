@@ -16,7 +16,7 @@ final class Brush {
 
     final PoseStack pose;
     private final VertexConsumer out;
-    private final int light;
+    int light;
     int overlay = OverlayTexture.NO_OVERLAY;
 
     Brush(PoseStack pose, MultiBufferSource buffers, int light) {

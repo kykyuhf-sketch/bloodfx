@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-/** Тотем тріскається і горить, коли його ламають. Перед ним лежать золоті жили. */
+/** Велика статуя стікмена на постаменті. Тріскається, горить і розвалюється. */
 final class StatueRenderer extends EntityRenderer<Statue> {
     StatueRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -22,7 +22,8 @@ final class StatueRenderer extends EntityRenderer<Statue> {
 
     @Override
     public void render(Statue e, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
-        int color = e.team() == 0 ? 0x2C4F70 : 0x7D1C16;
+        int color = e.color();
+        Kind kind = e.statueKind();
         float part = Math.max(0, e.getHealth() / e.getMaxHealth());
         int stage = part <= 0 ? 4 : part < .25f ? 3 : part < .5f ? 2 : part < .75f ? 1 : 0;
 
@@ -33,27 +34,33 @@ final class StatueRenderer extends EntityRenderer<Statue> {
 
         b.box(-30, 0, -34, 30, 10, 34, 0x3B3D45);
         b.box(-24, 10, -28, 24, 22, 28, 0x4B4D55);
+        b.box(24, 12, -18, 25.5f, 20, 18, color);
         if (stage < 4) {
-            b.box(-12, 22, -18, 12, 110, 18, 0x6B4A2A);
-            for (int s = -1; s <= 1; s += 2) {
-                b.bone(0, 92, s * 16, 0, 114, s * 50, 7, color);
-                b.bone(0, 80, s * 16, 0, 100, s * 42, 6, color);
-                b.bone(0, 68, s * 16, 0, 86, s * 34, 5, color);
-            }
-            b.box(12, 60, -10, 14, 96, 10, color);
             b.push();
-            b.move(0, 128, 0);
-            b.pose.scale(2.4f, 2.4f, 2.4f);
-            b.head(Kind.GIANT, color);
+            b.move(0, 22, 0);
+            b.pose.scale(2.1f, 2.1f, 2.1f);
+            stand(b, kind, color);
+            if (stage > 0) crack(b, 40, -1, 35, 2, 30, -1, 26, 1);
+            if (stage > 1) crack(b, 54, 3, 49, -1, 45, 2);
             b.pop();
-            if (stage > 0) crack(b, 100, -4, 86, 5, 74, -3, 60, 4);
-            if (stage > 1) crack(b, 108, 10, 94, 3, 80, 12, 70, 6);
             if (stage > 2) {
-                flame(b, e, 14, 55, -10, 7);
-                flame(b, e, 14, 92, 10, 5);
+                flame(b, e, 6, 72, -10, 7);
+                flame(b, e, 6, 118, 9, 5);
             }
         } else {
-            b.box(-12, 22, -18, 12, 46, 18, 0x6B4A2A);
+            // залишилися лише ноги та голова на землі
+            b.push();
+            b.move(0, 22, 0);
+            b.pose.scale(2.1f, 2.1f, 2.1f);
+            b.bone(-9, 0, -4, -5, 11, -4, 6, color);
+            b.bone(9, 0, 4, 7, 11, 4, 6, color);
+            b.pop();
+            b.push();
+            b.move(52, 18, 14);
+            b.turn(1.9f);
+            b.pose.scale(2.1f, 2.1f, 2.1f);
+            b.head(kind, color);
+            b.pop();
             flame(b, e, 0, 46, 0, 10);
         }
         // дві золоті жили за 4 блоки попереду
@@ -67,9 +74,8 @@ final class StatueRenderer extends EntityRenderer<Statue> {
         }
         pose.popPose();
 
-        // смуга міцності
         pose.pushPose();
-        pose.translate(0, 5.6f, 0);
+        pose.translate(0, 5.8f, 0);
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
         pose.scale(1 / 32f, 1 / 32f, 1 / 32f);
         Brush bar = new Brush(pose, buffers, LightTexture.FULL_BRIGHT);
@@ -80,8 +86,44 @@ final class StatueRenderer extends EntityRenderer<Statue> {
         super.render(e, yaw, partial, pose, buffers, light);
     }
 
+    /** переможна поза: зброя піднята вгору */
+    private static void stand(Brush b, Kind kind, int color) {
+        b.bone(-9, 0, -4, -5, 11, -4, 6, color);
+        b.bone(-5, 11, -4, 0, 22, -2, 6, color);
+        b.bone(9, 0, 4, 7, 11, 4, 6, color);
+        b.bone(7, 11, 4, 0, 22, 2, 6, color);
+        b.bone(0, 22, 0, 1, 42, 0, 7, color);
+        b.push();
+        b.move(1, 52, 0);
+        b.head(kind, color);
+        b.pop();
+        // ліва рука біля пояса
+        b.bone(1, 39, -3, -2, 31, -11, 5, color);
+        b.bone(-2, 31, -11, 3, 24, -7, 5, color);
+        // права піднята
+        boolean upright = kind == Kind.SPEAR || kind == Kind.MAGE;
+        float hx = upright ? 14 : 9, hy = upright ? 34 : 57;
+        b.bone(1, 39, 3, 11, upright ? 33 : 44, 9, 5, color);
+        b.bone(11, upright ? 33 : 44, 9, hx, hy, 9, 5, color);
+        b.push();
+        b.move(hx, hy, 9);
+        b.turn(kind == Kind.BOW ? 0 : upright ? Mth.HALF_PI : 1.25f);
+        b.weapon(kind);
+        b.pop();
+        if (kind == Kind.SPEAR) {
+            b.push();
+            b.move(6, 28, -11);
+            b.turn(-Mth.HALF_PI);
+            b.shield(color);
+            b.pop();
+        }
+        // плащ
+        b.bone(-3, 40, 0, -11, 16, 0, 3, color);
+        b.box(-13, 8, -7, -9, 24, 7, color);
+    }
+
     private static void crack(Brush b, float... yz) {
-        for (int i = 0; i + 3 < yz.length; i += 2) b.bone(12.4f, yz[i], yz[i + 1], 12.4f, yz[i + 2], yz[i + 3], 2, 0x140C08);
+        for (int i = 0; i + 3 < yz.length; i += 2) b.bone(4.2f, yz[i], yz[i + 1], 4.2f, yz[i + 2], yz[i + 3], .9f, 0xE8E4DC);
     }
 
     private static void flame(Brush b, Statue e, float x, float y, float z, float r) {

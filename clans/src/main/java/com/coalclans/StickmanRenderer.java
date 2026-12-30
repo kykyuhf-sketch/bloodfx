@@ -44,80 +44,14 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
     }
 
     private void alive(Brush b, Stickman e, float partial) {
-        Kind kind = e.kind();
-        int c = skin(e);
         b.overlay = e.hurtTime > 0 ? OverlayTexture.pack(OverlayTexture.u(0.8f), OverlayTexture.v(false)) : OverlayTexture.NO_OVERLAY;
         float age = e.tickCount + partial;
-        float speed = e.walkAnimation.speed(partial);
-        boolean moving = speed > 0.08f;
-        float ph = e.walkAnimation.position(partial) * 1.3f;
-        float step = moving ? Mth.sin(ph) * 11 : 7;
-        float bob = moving ? Math.abs(Mth.cos(ph)) * 2 : Mth.sin(age * 0.12f + e.getId());
+        boolean moving = e.walkAnimation.speed(partial) > 0.08f;
         float a = (age - e.attackStart) / Stickman.ATTACK_TICKS;
         if (a < 0 || a >= 1) a = 0;
+        figure(b, e.kind(), e.kind(), skin(e), e.team(), age + e.getId(), moving, e.walkAnimation.position(partial) * 1.3f, a);
 
-        float lean = a > .45f && a < .8f ? 6 : 0, sh = 2 + lean, hip = 22 - bob;
-        float ang = a > 0 ? (a < .45f ? -.5f - a * 3.6f : -2.1f + (a - .45f) * 7) : -.5f;
-        float hx = 14 + lean, hy = a > 0 && a < .45f ? 32 + a * 30 : 32;
-        if (kind == Kind.SPEAR) { ang = -.08f; hx = 8 + (a > 0 ? Mth.sin(a * Mth.PI) * 22 : 0); hy = 32; }
-        if (kind == Kind.BOW) { ang = 0; hx = 17; hy = 39; }
-        if (kind == Kind.MAGE) { ang = -1.4f - Mth.sin(a * Mth.PI) * .6f; hy = 30 + Mth.sin(a * Mth.PI) * 16; }
-
-        // ноги: ступня, коліно, таз
-        b.bone(-step, 0, -3.5f, -step * .3f + 3, 11, -3.5f, 4.2f, c);
-        b.bone(-step * .3f + 3, 11, -3.5f, 0, hip, -2, 4.2f, c);
-        b.bone(step, 0, 3.5f, step * .6f + 4, 11, 3.5f, 4.2f, c);
-        b.bone(step * .6f + 4, 11, 3.5f, 0, hip, 2, 4.2f, c);
-        b.bone(0, hip, 0, sh, 42 - bob, 0, 5.2f, c);
-
-        if (kind == Kind.MAGE) {
-            int robe = e.team() == 0 ? 0x3A2352 : 0x5A1420;
-            b.box(-6, 24, -7, 7, 42 - bob, 7, robe);
-            b.box(-9, 10, -8, 8, 24, 8, robe);
-        }
-        if (kind == Kind.GIANT) {
-            b.box(-8, 12, -7, 9, 25, 7, 0x5A3A20);
-            b.bone(-4, 40, -7, 7, 25, 7, 3, 0x3A2618);
-        }
-
-        b.push();
-        b.move(sh + 1, 51 - bob, 0);
-        b.head(kind, c);
-        b.pop();
-
-        // задня рука
-        b.bone(sh, 39 - bob, -3, -8, 34, -7, 4, c);
-        b.bone(-8, 34, -7, -10, 24, -8, 4, c);
-        if (kind == Kind.BOW) {
-            float px = a > 0 && a < .55f ? 17 - a * 26 : 2;
-            b.bone(18, 57, 4, px, 39, 4, .7f, 0xEEEEEE);
-            b.bone(px, 39, 4, 18, 21, 4, .7f, 0xEEEEEE);
-            if (a > 0 && a < .55f) {
-                b.push();
-                b.move(px + 34, 39, 4);
-                b.spin(Mth.PI);
-                b.arrow(34);
-                b.pop();
-            }
-            quiver(b);
-        }
-        // передня рука зі зброєю
-        float ex = (sh + hx) / 2 - 2, ey = (39 + hy) / 2 - 5;
-        b.bone(sh, 39 - bob, 3, ex, ey, 7, 4, c);
-        b.bone(ex, ey, 7, hx, hy, 6, 4, c);
-        b.push();
-        b.move(hx, hy, 6);
-        b.turn(-ang);
-        b.weapon(kind);
-        b.pop();
-
-        if (kind == Kind.SPEAR) {
-            b.push();
-            b.move(13, 34, -8);
-            b.turn(-Mth.HALF_PI);
-            b.shield(e.team() == 0 ? 0x2C4F70 : 0x7D1C16);
-            b.pop();
-        }
+        float sh = 2 + (a > .45f && a < .8f ? 6 : 0);
         if (e.bag() > 0) {
             float r = 5 + e.bag() * 3;
             b.cube(-7 - r / 2, 30, 0, r * 1.4f, r * 1.7f, r * 1.4f, 0x8A6A3C);
@@ -134,6 +68,76 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         }
     }
 
+    /** жива фігура: спільна для бійців, крамаря, гравця та карток */
+    static void figure(Brush b, Kind kind, Kind weapon, int c, int team, float age, boolean moving, float ph, float a) {
+        float step = moving ? Mth.sin(ph) * 11 : 7;
+        float bob = moving ? Math.abs(Mth.cos(ph)) * 2 : Mth.sin(age * 0.12f);
+
+        float lean = a > .45f && a < .8f ? 6 : 0, sh = 2 + lean, hip = 22 - bob;
+        float ang = a > 0 ? (a < .45f ? -.5f - a * 3.6f : -2.1f + (a - .45f) * 7) : -.5f;
+        float hx = 14 + lean, hy = a > 0 && a < .45f ? 32 + a * 30 : 32;
+        if (weapon == Kind.SPEAR) { ang = -.08f; hx = 8 + (a > 0 ? Mth.sin(a * Mth.PI) * 22 : 0); hy = 32; }
+        if (weapon == Kind.BOW) { ang = 0; hx = 17; hy = 39; }
+        if (weapon == Kind.MAGE) { ang = -1.4f - Mth.sin(a * Mth.PI) * .6f; hy = 30 + Mth.sin(a * Mth.PI) * 16; }
+
+        // ноги: ступня, коліно, таз
+        b.bone(-step, 0, -3.5f, -step * .3f + 3, 11, -3.5f, 4.2f, c);
+        b.bone(-step * .3f + 3, 11, -3.5f, 0, hip, -2, 4.2f, c);
+        b.bone(step, 0, 3.5f, step * .6f + 4, 11, 3.5f, 4.2f, c);
+        b.bone(step * .6f + 4, 11, 3.5f, 0, hip, 2, 4.2f, c);
+        b.bone(0, hip, 0, sh, 42 - bob, 0, 5.2f, c);
+
+        if (kind == Kind.MAGE) {
+            int robe = team == 0 ? 0x3A2352 : 0x5A1420;
+            b.box(-6, 24, -7, 7, 42 - bob, 7, robe);
+            b.box(-9, 10, -8, 8, 24, 8, robe);
+        }
+        if (kind == Kind.GIANT) {
+            b.box(-8, 12, -7, 9, 25, 7, 0x5A3A20);
+            b.bone(-4, 40, -7, 7, 25, 7, 3, 0x3A2618);
+        }
+
+        b.push();
+        b.move(sh + 1, 51 - bob, 0);
+        b.head(kind, c);
+        b.pop();
+
+        // задня рука
+        b.bone(sh, 39 - bob, -3, -8, 34, -7, 4, c);
+        b.bone(-8, 34, -7, -10, 24, -8, 4, c);
+        if (weapon == Kind.BOW) {
+            float px = a > 0 && a < .55f ? 17 - a * 26 : 2;
+            b.bone(18, 57, 4, px, 39, 4, .7f, 0xEEEEEE);
+            b.bone(px, 39, 4, 18, 21, 4, .7f, 0xEEEEEE);
+            if (a > 0 && a < .55f) {
+                b.push();
+                b.move(px + 34, 39, 4);
+                b.spin(Mth.PI);
+                b.arrow(34);
+                b.pop();
+            }
+            quiver(b);
+        }
+        // передня рука зі зброєю
+        float ex = (sh + hx) / 2 - 2, ey = (39 + hy) / 2 - 5;
+        b.bone(sh, 39 - bob, 3, ex, ey, 7, 4, c);
+        b.bone(ex, ey, 7, hx, hy, 6, 4, c);
+        if (weapon != null) {
+            b.push();
+            b.move(hx, hy, 6);
+            b.turn(-ang);
+            b.weapon(weapon);
+            b.pop();
+        }
+        if (weapon == Kind.SPEAR) {
+            b.push();
+            b.move(13, 34, -8);
+            b.turn(-Mth.HALF_PI);
+            b.shield(team == 0 ? 0x2C4F70 : 0x7D1C16);
+            b.pop();
+        }
+    }
+
     private static void quiver(Brush b) {
         b.push();
         b.move(-6, 34, -3);
@@ -144,6 +148,14 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
             b.cube(0, 18, i * 2.4f, 3, 4, .8f, 0xEEEEEE);
         }
         b.pop();
+    }
+
+    /** висота блоку під точкою моделі, у пікселях моделі */
+    private static float floor(Stickman e, float x, float z) {
+        double unit = e.kind().scale / 32.0, yaw = Math.toRadians(e.corpseYaw());
+        double wx = e.getX() + (-Math.sin(yaw) * x - Math.cos(yaw) * z) * unit;
+        double wz = e.getZ() + (Math.cos(yaw) * x - Math.sin(yaw) * z) * unit;
+        return (float) ((Ground.top(e.level(), wx, e.getY(), wz) - e.getY()) / unit);
     }
 
     private void corpse(Brush b, Stickman e, float t) {
@@ -175,14 +187,14 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         float pool = Math.min(14 + r.nextFloat() * 14, Math.max(0, t - .4f) * 7);
         if (pool > 1) {
             b.push();
-            b.move(v[4] - push, 0, 0);
+            b.move(v[4] - push, floor(e, v[4] - push, 0), 0);
             b.disc(pool * 1.2f, .25f, .7f, 0x3A0101);
             b.disc(pool * .7f, .3f, .9f, 0x560404);
             b.pop();
         }
 
-        dropWeapon(b, kind, r, t);
-        if (kind == Kind.SPEAR) dropShield(b, e.team() == 0 ? 0x2C4F70 : 0x7D1C16, r, t);
+        dropWeapon(b, e, kind, r, t);
+        if (kind == Kind.SPEAR) dropShield(b, e, e.team() == 0 ? 0x2C4F70 : 0x7D1C16, r, t);
 
         b.push();
         b.move(-push, lift, 0);
@@ -191,29 +203,33 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
             b.turn(flip);
             b.move(0, -20, 0);
         }
+        // кожна частина тіла лягає на свій блок
+        float settle = Math.min(1, t);
+        for (int j = 0; j < 14; j += 2) v[j + 1] += floor(e, v[j] - push, 0) * settle;
         float hdx = v[0], hdy = v[1], nx = v[2], ny = v[3], px = v[4], py = v[5];
         float spread = Math.min(1, t) * 5;
         // ноги з колінами
         limb(b, px, py, -2, v[10], v[11], -3.5f - spread, 6, c);
         limb(b, px, py, 2, v[12], v[13], 3.5f + spread, 6, c);
-        b.bone(px, Math.max(2.5f, py), 0, nx, Math.max(2.5f, ny), 0, 5.4f, c);
-        if (kind == Kind.MAGE) b.bone(px, Math.max(4, py), 0, (nx + px) / 2, Math.max(4, (ny + py) / 2), 0, 12, 0x2A1A3A);
+        b.bone(px, py, 0, nx, ny, 0, 5.4f, c);
+        if (kind == Kind.MAGE) b.bone(px, py + 2, 0, (nx + px) / 2, (ny + py) / 2 + 2, 0, 12, 0x2A1A3A);
         limb(b, nx, ny, -3, v[6], v[7], -6 - spread * 1.6f, -6, c);
         limb(b, nx, ny, 3, v[8], v[9], 6 + spread * 1.6f, -6, c);
 
         if (e.headOff()) {
             float roll = Math.min(1, t / .8f);
             float x = hdx - 60 * roll;
-            float y = hdy + (7 - hdy) * roll * roll + Mth.sin(roll * Mth.PI) * 30;
+            float rest = floor(e, x - push, 0) + 7;
+            float y = hdy + (rest - hdy) * roll * roll + Mth.sin(roll * Mth.PI) * 30;
             b.push();
             b.move(x, y, roll * (r.nextFloat() * 24 - 12));
             b.turn(roll * 7);
             b.head(kind, c);
             b.pop();
-            b.cube(nx, Math.max(3, ny) + 1, 0, 4, 2, 4, 0x7A0404);
+            b.cube(nx, ny + 1, 0, 4, 2, 4, 0x7A0404);
         } else {
             b.push();
-            b.move(hdx, Math.max(7, hdy), 0);
+            b.move(hdx, Math.max(floor(e, hdx - push, 0) + 7, hdy), 0);
             b.turn((float) Math.atan2(hdy - ny, hdx - nx) - Mth.HALF_PI);
             b.head(kind, c);
             if (cause == Stickman.ARROW) {
@@ -229,7 +245,7 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         for (int i = 0; i < e.arrows(); i++) {
             float q = r.nextFloat();
             b.push();
-            b.move(px + (nx - px) * q, Math.max(3, py + (ny - py) * q), r.nextFloat() * 6 - 3);
+            b.move(px + (nx - px) * q, py + (ny - py) * q, r.nextFloat() * 6 - 3);
             b.turn(turn);
             b.arrow(15);
             b.pop();
@@ -239,12 +255,10 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
 
     /** кінцівка: дуга з "коліном" або "ліктем", як у грі */
     private static void limb(Brush b, float ax, float ay, float az, float bx, float by, float bz, float bend, int color) {
-        ay = Math.max(2.1f, ay);
-        by = Math.max(2.1f, by);
-        b.curve(ax, ay, az, (ax + bx) / 2 + bend, Math.max(2.1f, (ay + by) / 2 - 3), (az + bz) / 2, bx, by, bz, 4.2f, color);
+        b.curve(ax, ay, az, (ax + bx) / 2 + bend, (ay + by) / 2 - (Math.abs(ay - by) < 6 ? 0 : 3), (az + bz) / 2, bx, by, bz, 4.2f, color);
     }
 
-    private static void dropWeapon(Brush b, Kind kind, Random r, float t) {
+    private static void dropWeapon(Brush b, Stickman e, Kind kind, Random r, float t) {
         float vx = -(40 + r.nextFloat() * 60), vy = 120 + r.nextFloat() * 80, va = 5 + r.nextFloat() * 5;
         float x = 14, y = 32, angle = 0, side = 6, step = .025f;
         for (float s = 0; s < Math.min(t, 3); s += step) {
@@ -253,8 +267,9 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
             y += vy * step;
             angle += va * step;
             side += 9 * step * (vy == 0 ? 0 : 1);
-            if (y < 2.5f) {
-                y = 2.5f;
+            float rest = floor(e, x, side) + 2.8f;
+            if (y < rest && vy <= 0) {
+                y = rest;
                 vy = -vy * .35f;
                 vx *= .6f;
                 va *= .5f;
@@ -274,28 +289,29 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
     }
 
     /** щит Капітана: падає плазом, котиться або лишається стояти, спершись на ребро */
-    private static void dropShield(Brush b, int color, Random r, float t) {
+    private static void dropShield(Brush b, Stickman e, int color, Random r, float t) {
         int mode = r.nextInt(3);
         float speed = mode == 1 ? 90 + r.nextFloat() * 130 : 25 + r.nextFloat() * 60;
         float x = 13 - speed * (1 - (float) Math.exp(-1.2f * t)) / 1.2f;
         float fall = Math.min(1, t / .55f);
-        float y = 34 - 31 * fall * fall;
+        float ground = floor(e, x, -10);
+        float y = 34 - (31 - ground) * fall * fall;
         b.push();
         if (mode == 0 || mode == 1 && t > 1.6f) {
             float k = mode == 0 ? fall : Math.min(1, (t - 1.6f) / .5f);
             float since = Math.max(0, t - (mode == 0 ? .55f : 2.1f));
             float wobble = (float) Math.exp(-2.2f * since) * (since > 0 ? .45f : 0);
-            float yy = mode == 0 ? y : 13 - 10 * k;
+            float yy = mode == 0 ? y : ground + 13 - 10 * k;
             b.move(x, yy, -10);
             b.roll((1 - k) * (mode == 0 ? 7 : Mth.HALF_PI) + Mth.sin(since * 18) * wobble);
             b.turn(Mth.cos(since * 18) * wobble);
         } else if (mode == 1) {
-            b.move(x, Math.max(13, y), -10);
+            b.move(x, Math.max(ground + 13, y), -10);
             b.roll(Mth.HALF_PI + Mth.sin(t * 7) * .07f);
             b.spin((13 - x) / 13);
         } else {
             float stop = Math.min(1, t / 1.5f);
-            b.move(x, 13 - 1.5f * stop + (1 - fall) * 20, -10);
+            b.move(x, ground + 13 - 1.5f * stop + (1 - fall) * 20, -10);
             b.roll(Mth.HALF_PI - .3f * stop);
         }
         b.shield(color);
