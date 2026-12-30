@@ -39,6 +39,10 @@ public final class ClientSetup {
         define(event, "crawler", Meshes::crawler);
         define(event, "wraith", Meshes::wraith);
         define(event, "hybrid", Meshes::hybrid);
+        define(event, "scare_stalker", Meshes::scare_stalker);
+        define(event, "scare_wraith", Meshes::scare_wraith);
+        define(event, "scare_crawler", Meshes::scare_crawler);
+        define(event, "scare_hybrid", Meshes::scare_hybrid);
     }
 
     private static void define(EntityRenderersEvent.RegisterLayerDefinitions event, String name, Supplier<LayerDefinition> mesh) {

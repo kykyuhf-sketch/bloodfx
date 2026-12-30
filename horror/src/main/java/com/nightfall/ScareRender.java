@@ -29,32 +29,28 @@ final class ScareRender {
         g.flush();
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 
-        ModelPart root = mc.getEntityModels()
-            .bakeLayer(new ModelLayerLocation(new ResourceLocation(Nightfall.ID, name), "main"));
-        ModelPart head = root.getChild("body").getChild("head");
-        head.setPos(0, 0, 0);
-        head.xRot = 0;
-        head.zRot = Mth.sin(time * 1.7f) * 0.16f;
+        ModelPart head = mc.getEntityModels()
+            .bakeLayer(new ModelLayerLocation(new ResourceLocation(Nightfall.ID, "scare_" + name), "main"))
+            .getChild("head");
+        head.zRot = Mth.sin(time * 1.7f) * 0.14f;
         float lunge = Math.min(1f, time / 5f);
-        head.getChild("jaw").xRot += (name.equals("crawler") ? -1 : 1) * (0.2f + 0.6f * lunge + Mth.sin(time * 2.9f) * 0.15f);
-        // height of the middle of each face, in model pixels
-        float middle = name.equals("crawler") ? -1 : name.equals("stalker") ? -3 : -2;
+        // the crawler's head is upside down, so its jaw opens upwards
+        head.getChild("jaw").xRot = (name.equals("crawler") ? -1 : 1) * (0.1f + 0.55f * lunge + Mth.sin(time * 2.9f) * 0.12f);
 
-        float scale = h * (0.55f + 0.75f * lunge * lunge + 0.012f * time);
+        float scale = h * (0.22f + 0.24f * lunge * lunge + 0.003f * time);
         PoseStack pose = g.pose();
         pose.pushPose();
         pose.translate(w / 2f + Mth.sin(time * 7.3f) * 6, h * 0.52f + Mth.cos(time * 9.1f) * 6, 700);
         pose.scale(scale, scale, -Math.min(scale, 220));
         pose.mulPose(Axis.XP.rotationDegrees(-8 + Mth.sin(time * 0.9f) * 6));
         pose.mulPose(Axis.YP.rotationDegrees(Mth.sin(time * 0.6f) * 16));
-        Draw.move(pose, 0, -middle, 4);
         RenderSystem.enableDepthTest();
         Lighting.setupForEntityInInventory();
         MultiBufferSource.BufferSource buffers = g.bufferSource();
         head.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(
-            new ResourceLocation(Nightfall.ID, "textures/entity/" + name + ".png"))), LIGHT, OverlayTexture.NO_OVERLAY);
+            new ResourceLocation(Nightfall.ID, "textures/entity/scare_" + name + ".png"))), LIGHT, OverlayTexture.NO_OVERLAY);
         head.render(pose, buffers.getBuffer(RenderType.eyes(
-            new ResourceLocation(Nightfall.ID, "textures/entity/" + name + "_eyes.png"))), LIGHT, OverlayTexture.NO_OVERLAY);
+            new ResourceLocation(Nightfall.ID, "textures/entity/scare_" + name + "_eyes.png"))), LIGHT, OverlayTexture.NO_OVERLAY);
         g.flush();
         Lighting.setupFor3DItems();
         pose.popPose();

@@ -159,13 +159,61 @@ def hybrid():
     return p
 
 
+def scare_head(skin, eye, antlers=False, hood=False, upside=False, extra_eyes=False):
+    """A detailed head that is only used for the 3D jump scare. The middle of the face is (0, 0, 0)."""
+    def b(x, y, z, w, h, d, mat):
+        return box(x, -y - h if upside else y, z, w, h, d, mat)
+
+    front = [b(-11, -13, -5, 22, 14, 10, skin),                       # skull
+             b(-11, 1, -5, 3, 8, 10, skin), b(8, 1, -5, 3, 8, 10, skin),  # cheeks
+             b(-8, 1, 0, 16, 10, 4, 'void'),                          # throat
+             b(-2, -4, -6, 1, 3, 1, 'void'), b(1, -4, -6, 1, 3, 1, 'void'),
+             b(-12, -12, -7, 10, 2, 3, skin), b(2, -12, -7, 10, 2, 3, skin)]  # brows
+    places = [(-9, -10), (3, -10)] + ([(-2, -13)] if extra_eyes else [])
+    for n, (x, y) in enumerate(places):
+        size = 6 if n < 2 else 4
+        front += [b(x, y, -6, size, size, 1, 'socket'),
+                  b(x - 1, y, -7, 1, size, 2, skin), b(x + size, y, -7, 1, size, 2, skin),
+                  b(x, y + size, -7, size, 1, 2, skin),
+                  b(x + size // 2 - 1, y + size // 2 - 1, -7, 3 if n < 2 else 2, 3 if n < 2 else 2, 1, eye),
+                  b(x + size // 2, y + size // 2 - 1, -8, 1, 2, 1, 'pupil')]
+    for i, length in enumerate((5, 3, 4, 2, 3, 3, 2, 4, 3, 5)):      # upper teeth
+        front.append(b(-10 + i * 2, 1, -5 - (i % 2) * 0.5, 1, length, 1, 'tooth'))
+    for i in range(6):                                               # bleeding from the eyes
+        front.append(b((-7, 6, -6, 5, -8, 7)[i], -4, -5.3, 1, (6, 8, 3, 5, 4, 3)[i], 0.5, 'flesh'))
+    if hood:
+        front += [b(-14, -16, -4, 28, 3, 11, 'cloth'), b(-15, -14, -3, 4, 30, 8, 'cloth'), b(11, -14, -3, 4, 30, 8, 'cloth'),
+                  b(-10, -13, -6, 1, 22, 1, 'hair'), b(-12, -13, -6, 1, 29, 1, 'hair'), b(9, -13, -6, 1, 26, 1, 'hair'),
+                  b(11, -13, -6, 1, 18, 1, 'hair'), b(-1, -13, -6, 1, 7, 1, 'hair')]
+    parts = [part('head', 'root', (0, 0, 0), front)]
+    jaw = [b(-8, 6, -10, 16, 4, 11, skin), b(-7, 5, -9, 14, 1, 9, 'void'),
+           b(-3, 4, -11, 6, 1, 9, 'tongue'), b(-2, 4, -12, 4, 3, 1, 'tongue')]
+    for i, length in enumerate((5, 2, 3, 2, 2, 3, 2, 5)):            # lower teeth
+        jaw.append(b(-8 + i * 2 + (i > 3), 6 - length, -10 - (i % 2) * 0.5, 1, length, 1, 'tooth'))
+    parts.append(part('jaw', 'head', (0, -2 if upside else 2, 0), [
+        dict(c, o=(c['o'][0], c['o'][1] - (-2 if upside else 2), c['o'][2])) for c in jaw]))
+    if antlers:
+        for side, sx in (('r', -1), ('l', 1)):
+            a = 'antler_' + side
+            parts.append(part(a, 'head', (sx * 8, -12, 0), [box(-1.5, -12, -1.5, 3, 12, 3, 'antler')], rot=(-0.2, 0, sx * 0.75)))
+            parts.append(part(a + '1', a, (0, -11, 0), [box(-1, -10, -1, 2, 10, 2, 'antler')], rot=(0.4, 0, sx * 0.6)))
+            parts.append(part(a + '2', a, (0, -6, 0), [box(-1, -9, -1, 2, 9, 2, 'antler')], rot=(-0.3, 0, -sx * 0.8)))
+    return parts
+
+
+SCARES = {'stalker': dict(skin='bone', eye='eye_red', antlers=True),
+          'wraith': dict(skin='pale', eye='eye_ice', hood=True),
+          'crawler': dict(skin='skin', eye='eye_gold', upside=True),
+          'hybrid': dict(skin='pale', eye='eye_red', antlers=True, hood=True, extra_eyes=True)}
+
 MONSTERS = {'stalker': stalker, 'crawler': crawler, 'wraith': wraith, 'hybrid': hybrid}
 SIZES = {}
 
 COLORS = {'skin': (116, 108, 100), 'bone': (196, 186, 160), 'skull': (208, 198, 172), 'jaw': (176, 162, 138),
           'antler': (92, 74, 56), 'claw': (38, 30, 28), 'flesh': (104, 20, 22), 'cloth': (34, 30, 36),
           'rag': (28, 25, 30), 'hair': (12, 10, 12), 'pale': (172, 176, 170), 'face': (180, 182, 176),
-          'face_down': (138, 124, 114), 'tooth': (224, 216, 186), 'gut': (178, 88, 98)}
+          'face_down': (138, 124, 114), 'tooth': (224, 216, 186), 'gut': (178, 88, 98), 'void': (14, 2, 4), 'socket': (30, 18, 18), 'tongue': (130, 30, 44),
+          'eye_red': (255, 46, 24), 'eye_ice': (176, 228, 255), 'eye_gold': (255, 196, 36), 'pupil': (10, 0, 0)}
 
 
 def faces(u, v, w, h, d):
@@ -213,6 +261,9 @@ def paint(parts, size):
                             c = np.array((92, 28, 30), float) * k
                         if mat == 'rag' and j > fh - 4 and rng.random() < 0.45:
                             continue
+                        if mat.startswith('eye_'):
+                            c = np.array(COLORS[mat], float) * rng.uniform(0.9, 1.05)
+                            dot(fx + i, fy + j, tuple(np.clip(c, 0, 255).astype(int)), eyes)
                         dot(fx + i, fy + j, tuple(np.clip(c, 0, 255).astype(int)))
                 if mat == 'skin' and fw > 1 and fh > 5 and rng.random() < 0.25:
                     x = fx + int(rng.integers(0, fw))
@@ -543,6 +594,13 @@ def main():
         eyes.save(os.path.join(ASSETS, f'textures/entity/{name}_eyes.png'))
         models[name] = parts
         shots.append(preview(parts, tex, eyes))
+    for name, options in SCARES.items():
+        parts = scare_head(**options)
+        pack(parts, TEX)
+        tex, eyes = paint(parts, TEX)
+        tex.save(os.path.join(ASSETS, f'textures/entity/scare_{name}.png'))
+        eyes.save(os.path.join(ASSETS, f'textures/entity/scare_{name}_eyes.png'))
+        models['scare_' + name] = parts
     java(models)
     sheet = Image.new('RGB', (520 * len(shots), 640))
     for i, s in enumerate(shots):
