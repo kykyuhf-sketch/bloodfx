@@ -84,7 +84,6 @@ final class ClientSetup {
             b.bone(-30, -26, 14, -13, -15, 6, 6, skin);
             b.bone(-13, -15, 6, 2, -2, 0, 5.4f, skin);
             b.ball(2, -2, 0, 4.2f, skin);
-            b.cube(-9, -11.5f, 4.2f, 5, 6.6f, 6.6f, 0x3A86D8);
             b.push();
             b.move(2, -2, 0);
             if (sword) {
@@ -128,7 +127,6 @@ final class ClientSetup {
             StickmanRenderer.figure(b, Kind.SWORD, weapon, 0x15191D, 0, p.tickCount + partial,
                 p.walkAnimation.speed(partial) > 0.08f, p.walkAnimation.position(partial) * 1.3f, swing);
             // синя пов'язка, щоб вирізнятися серед своїх
-            b.cube(2, 54.5f, 0, 16.6f, 3.4f, 16.6f, 0x3A86D8);
             if (p.getOffhandItem().getItem() instanceof ShieldItem) {
                 b.push();
                 b.move(13, 34, -8);
