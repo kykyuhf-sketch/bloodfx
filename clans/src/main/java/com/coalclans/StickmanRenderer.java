@@ -245,7 +245,6 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         }
 
         dropWeapon(b, e, kind, r, t);
-        if (kind == Kind.BOW) dropQuiver(b, e, r, t);
         if (kind == Kind.SPEAR) dropShield(b, e, e.team() == 0 ? 0x2C4F70 : 0x7D1C16, r, t);
 
         b.push();
@@ -302,6 +301,15 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
             b.pop();
         }
         float turn = (float) Math.atan2(ny - py, nx - px) - Mth.HALF_PI;
+        if (kind == Kind.BOW) {
+            // сагайдак лишається на спині й лягає разом із тілом
+            float qx = px + (nx - px) * .62f - 7 * Mth.cos(turn), qy = py + (ny - py) * .62f - 7 * Mth.sin(turn);
+            b.push();
+            b.move(qx, Math.max(qy, floor(e, qx - push, -8) + 4.5f), -3 - 6 * settle);
+            b.turn(turn + .35f);
+            quiverBox(b);
+            b.pop();
+        }
         for (int i = 0; i < e.arrows(); i++) {
             float q = r.nextFloat();
             b.push();
@@ -377,29 +385,6 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         b.weapon(kind);
         if (kind == Kind.BOW) b.bone(1, 18, 0, 1, -18, 0, .7f, 0xEEEEEE);
         b.pop();
-    }
-
-    /** сагайдак злітає зі спини, а стріли з нього розсипаються */
-    private static void dropQuiver(Brush b, Stickman e, Random r, float t) {
-        float[] v = toss(e, t, -6, 34, -3, -(25 + r.nextFloat() * 35), 90 + r.nextFloat() * 60, -(20 + r.nextFloat() * 30),
-            Mth.HALF_PI + .35f, 3 + r.nextFloat() * 3, r.nextFloat() * 4 - 2, -13, 13, 4.5f);
-        b.push();
-        b.move(v[0], v[1], v[2]);
-        b.spin(v[4]);
-        b.turn(v[3]);
-        b.turn(-Mth.HALF_PI);
-        quiverBox(b);
-        b.pop();
-        for (int i = 0; i < 5; i++) {
-            float[] a = toss(e, t, -10, 48, -3, -(10 + r.nextFloat() * 90), 80 + r.nextFloat() * 120, r.nextFloat() * 110 - 70,
-                Mth.HALF_PI, r.nextFloat() * 14 - 7, r.nextFloat() * 10 - 5, 0, 15, 1);
-            b.push();
-            b.move(a[0], a[1], a[2]);
-            b.spin(a[4]);
-            b.turn(a[3]);
-            b.arrow(15);
-            b.pop();
-        }
     }
 
     /**
