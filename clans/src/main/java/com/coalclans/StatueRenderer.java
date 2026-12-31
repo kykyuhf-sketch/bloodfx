@@ -145,10 +145,6 @@ final class StatueRenderer extends EntityRenderer<Statue> {
         bone(out, 2, 40, -5, 5, 36, -5, 4, 1, .92f);
         bone(out, 4, 33, 3, 5, 29, 4, 3.5f, 1, .82f);
         bone(out, 3, 24, -3, 4, 20, -4, 3.5f, 1, .62f);
-        // плащ кольору війська
-        for (int i = 0; i < 3; i++) {
-            out.add(new Piece(-10 * SCALE, BASE + (36 - i * 11) * SCALE, 0, 0, 0, 7 * SCALE, 5 * SCALE, color, .66f - i * .22f));
-        }
         return out;
     }
 

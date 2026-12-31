@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraft.world.item.AxeItem;
@@ -65,8 +66,14 @@ final class ClientSetup {
         public static void hand(RenderHandEvent event) {
             Minecraft mc = Minecraft.getInstance();
             Player p = mc.player;
-            if (p == null || event.getHand() != InteractionHand.MAIN_HAND || !Blood.FIGHTERS.contains(p.getUUID()) || p.isInvisible()) return;
+            if (p == null || !Blood.FIGHTERS.contains(p.getUUID()) || p.isInvisible()) return;
             ItemStack stack = event.getItemStack();
+            if (stack.getItem() instanceof ShieldItem) {
+                event.setCanceled(true);
+                shieldHand(event, p);
+                return;
+            }
+            if (event.getHand() != InteractionHand.MAIN_HAND) return;
             boolean bow = stack.getItem() instanceof BowItem, sword = stack.getItem() instanceof SwordItem;
             if (!bow && !sword && !stack.isEmpty()) return;
             event.setCanceled(true);
@@ -106,6 +113,24 @@ final class ClientSetup {
             pose.popPose();
         }
 
+        /** щит мода в руці: під час блоку піднімається ближче до центру */
+        private static void shieldHand(RenderHandEvent event, Player p) {
+            HumanoidArm arm = event.getHand() == InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
+            float side = arm == HumanoidArm.RIGHT ? 1 : -1;
+            boolean block = p.isUsingItem() && p.getUsedItemHand() == event.getHand();
+            PoseStack pose = event.getPoseStack();
+            pose.pushPose();
+            pose.translate(side * (block ? 0.3 : 0.62), (block ? -0.24 : -0.46) - 0.6 * event.getEquipProgress(), block ? -0.75 : -0.9);
+            pose.scale(1 / 50f, 1 / 50f, 1 / 50f);
+            Brush b = new Brush(pose, event.getMultiBufferSource(), event.getPackedLight());
+            b.bone(side * 16, -30, 12, 0, -3, -3, 5.4f, 0x15191D);
+            b.ball(0, -3, -3, 4.2f, 0x15191D);
+            b.spin(-side * (block ? 0.15f : 0.5f));
+            b.roll(Mth.HALF_PI);
+            b.shield(0x2C4F70);
+            pose.popPose();
+        }
+
         /** під час битви гравець виглядає як стікмен свого війська */
         @SubscribeEvent
         public static void player(RenderPlayerEvent.Pre event) {
@@ -126,7 +151,6 @@ final class ClientSetup {
             if (p.hurtTime > 0) b.overlay = OverlayTexture.pack(OverlayTexture.u(0.8f), OverlayTexture.v(false));
             StickmanRenderer.figure(b, Kind.SWORD, weapon, 0x15191D, 0, p.tickCount + partial,
                 p.walkAnimation.speed(partial) > 0.08f, p.walkAnimation.position(partial) * 1.3f, swing);
-            // синя пов'язка, щоб вирізнятися серед своїх
             if (p.getOffhandItem().getItem() instanceof ShieldItem) {
                 b.push();
                 b.move(13, 34, -8);
