@@ -187,12 +187,16 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         b.push();
         b.move(-6, 34, -3);
         b.turn(.35f);
+        quiverBox(b);
+        b.pop();
+    }
+
+    private static void quiverBox(Brush b) {
         b.box(-4, -13, -4, 4, 11, 4, 0x6B4A2A);
         for (int i = -1; i <= 1; i++) {
             b.bone(0, 10, i * 2.4f, 0, 19, i * 2.4f, 1.2f, 0x8A5A2E);
             b.cube(0, 18, i * 2.4f, 3, 4, .8f, 0xEEEEEE);
         }
-        b.pop();
     }
 
     /** висота блоку під точкою моделі, у пікселях моделі */
@@ -241,6 +245,7 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         }
 
         dropWeapon(b, e, kind, r, t);
+        if (kind == Kind.BOW) dropQuiver(b, e, r, t);
         if (kind == Kind.SPEAR) dropShield(b, e, e.team() == 0 ? 0x2C4F70 : 0x7D1C16, r, t);
 
         b.push();
@@ -314,68 +319,132 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         b.ball(bx, by, bz, w * .7f, color);
     }
 
-    /** зброя випадає з руки й лягає плазом: висота рахується по всій її довжині */
-    private static void dropWeapon(Brush b, Stickman e, Kind kind, Random r, float t) {
-        float vx = -(40 + r.nextFloat() * 60), vy = 120 + r.nextFloat() * 80, va = 5 + r.nextFloat() * 5;
-        float x = 14, y = 32, angle = 0, side = 9, step = .025f;
-        // половина товщини лежачої зброї та її кінці вздовж руків'я
-        float thick = switch (kind) { case GIANT -> 12; case MAGE -> 5; case SPEAR -> 3.5f; default -> 3; };
-        float from = switch (kind) { case SPEAR -> -22; case MAGE -> -16; case SWORD -> -10; default -> -5; };
-        float to = switch (kind) { case SPEAR -> 57; case GIANT -> 46; case MAGE -> 42; case SWORD -> 38; case BOW -> 12; default -> 23; };
+    /**
+     * Політ кинутої речі: гравітація, відскоки, тертя й тремтіння після удару.
+     * Річ витягнута вздовж своєї осі x від from до to. Повертає {x, y, z, нахил, поворот}.
+     */
+    private static float[] toss(Stickman e, float t, float x, float y, float z, float vx, float vy, float vz,
+                                float angle, float va, float turnSpeed, float from, float to, float thick) {
+        float yaw = 0, step = .025f, hit = -1;
         for (float s = 0; s < Math.min(t, 4); s += step) {
             vy -= 700 * step;
             x += vx * step;
             y += vy * step;
+            z += vz * step;
             angle += va * step;
-            if (vy > 0 || y > 60) continue;
-            float flat = Math.round(angle / Mth.PI) * Mth.PI, dir = Mth.cos(flat) >= 0 ? 1 : -1;
-            float rest = Math.max(floor(e, x + dir * from, side), floor(e, x + dir * to, side));
-            rest = Math.max(rest, floor(e, x + dir * (from + to) / 2, side)) + thick;
-            if (y < rest) {
-                y = rest;
-                vy = -vy * .3f;
-                vx *= .5f;
-                va *= .4f;
-                if (Math.abs(vy) < 45) {
-                    angle = flat;
-                    break;
-                }
+            yaw += turnSpeed * step;
+            if (vy > 0 || y > 70) continue;
+            float cos = Mth.cos(angle), sin = Mth.sin(angle), ax = cos * Mth.cos(yaw), az = -cos * Mth.sin(yaw);
+            float ground = Math.max(floor(e, x + ax * from, z + az * from), floor(e, x + ax * to, z + az * to));
+            ground = Math.max(ground, floor(e, x, z));
+            float rest = ground + thick - Math.min(0, Math.min(sin * from, sin * to));
+            if (y >= rest) continue;
+            if (hit < 0) hit = s;
+            y = rest;
+            vy = -vy * .42f;
+            vx *= .62f;
+            vz *= .62f;
+            va *= -.45f;
+            turnSpeed *= .6f;
+            if (vy < 40) {
+                angle = Math.round(angle / Mth.PI) * Mth.PI;
+                y = ground + thick;
+                break;
             }
         }
+        if (hit >= 0) {
+            float since = t - hit;
+            angle += Mth.sin(since * 24) * .22f * (float) Math.exp(-5 * since);
+        }
+        return new float[] {x, y, z, angle, yaw};
+    }
+
+    /** зброя випадає з руки, перевертається, відскакує й лягає плазом */
+    private static void dropWeapon(Brush b, Stickman e, Kind kind, Random r, float t) {
+        float vx = -(30 + r.nextFloat() * 80), vy = 130 + r.nextFloat() * 90, vz = 15 + r.nextFloat() * 50;
+        float va = 5 + r.nextFloat() * 6, turn = r.nextFloat() * 8 - 4;
+        float thick = switch (kind) { case GIANT -> 12; case MAGE -> 5; case SPEAR -> 3.5f; default -> 3; };
+        float from = switch (kind) { case SPEAR -> -22; case MAGE -> -16; case SWORD -> -10; case BOW -> 1; default -> -5; };
+        float to = switch (kind) { case SPEAR -> 57; case GIANT -> 50; case MAGE -> 43; case SWORD -> 38; case BOW -> 12; default -> 23; };
+        // важка зброя летить ближче
+        if (kind == Kind.GIANT) { vy *= .7f; va *= .5f; turn *= .4f; }
+        float[] v = toss(e, t, 14, 32, 9, vx, vy, vz, 0, va, turn, from, to, thick);
         b.push();
-        b.move(x, y, side);
-        b.turn(angle);
+        b.move(v[0], v[1], v[2]);
+        b.spin(v[4]);
+        b.turn(v[3]);
         b.roll(Mth.HALF_PI * Math.min(1, t / .45f));
         b.weapon(kind);
+        if (kind == Kind.BOW) b.bone(1, 18, 0, 1, -18, 0, .7f, 0xEEEEEE);
         b.pop();
     }
 
-    /** щит Капітана: падає плазом, котиться або лишається стояти, спершись на ребро */
-    private static void dropShield(Brush b, Stickman e, int color, Random r, float t) {
-        int mode = r.nextInt(3);
-        float speed = mode == 1 ? 90 + r.nextFloat() * 130 : 25 + r.nextFloat() * 60;
-        float x = 13 - speed * (1 - (float) Math.exp(-1.2f * t)) / 1.2f;
-        float fall = Math.min(1, t / .55f);
-        float ground = Math.max(floor(e, x, -10), Math.max(floor(e, x - 11, -10), floor(e, x + 11, -10)));
-        float y = 34 - (31 - ground) * fall * fall;
+    /** сагайдак злітає зі спини, а стріли з нього розсипаються */
+    private static void dropQuiver(Brush b, Stickman e, Random r, float t) {
+        float[] v = toss(e, t, -6, 34, -3, -(25 + r.nextFloat() * 35), 90 + r.nextFloat() * 60, -(20 + r.nextFloat() * 30),
+            Mth.HALF_PI + .35f, 3 + r.nextFloat() * 3, r.nextFloat() * 4 - 2, -13, 13, 4.5f);
         b.push();
-        if (mode == 0 || mode == 1 && t > 1.6f) {
-            float k = mode == 0 ? fall : Math.min(1, (t - 1.6f) / .5f);
-            float since = Math.max(0, t - (mode == 0 ? .55f : 2.1f));
-            float wobble = (float) Math.exp(-2.2f * since) * (since > 0 ? .45f : 0);
-            float yy = mode == 0 ? y : ground + 13 - 10 * k;
-            b.move(x, yy, -10);
-            b.roll((1 - k) * (mode == 0 ? 7 : Mth.HALF_PI) + Mth.sin(since * 18) * wobble);
-            b.turn(Mth.cos(since * 18) * wobble);
-        } else if (mode == 1) {
-            b.move(x, Math.max(ground + 13, y), -10);
-            b.roll(Mth.HALF_PI + Mth.sin(t * 7) * .07f);
-            b.spin((13 - x) / 13);
-        } else {
-            float stop = Math.min(1, t / 1.5f);
-            b.move(x, ground + 13 - 1.5f * stop + (1 - fall) * 20, -10);
-            b.roll(Mth.HALF_PI - .3f * stop);
+        b.move(v[0], v[1], v[2]);
+        b.spin(v[4]);
+        b.turn(v[3]);
+        b.turn(-Mth.HALF_PI);
+        quiverBox(b);
+        b.pop();
+        for (int i = 0; i < 5; i++) {
+            float[] a = toss(e, t, -10, 48, -3, -(10 + r.nextFloat() * 90), 80 + r.nextFloat() * 120, r.nextFloat() * 110 - 70,
+                Mth.HALF_PI, r.nextFloat() * 14 - 7, r.nextFloat() * 10 - 5, 0, 15, 1);
+            b.push();
+            b.move(a[0], a[1], a[2]);
+            b.spin(a[4]);
+            b.turn(a[3]);
+            b.arrow(15);
+            b.pop();
         }
+    }
+
+    /**
+     * Щит: або летить, кувиркається й підстрибує, або котиться на ребрі й падає.
+     * Наприкінці крутиться на землі, як монета, поки не ляже.
+     */
+    private static void dropShield(Brush b, Stickman e, int color, Random r, float t) {
+        boolean rolls = r.nextBoolean();
+        float speed = 60 + r.nextFloat() * 90, side = -(12 + r.nextFloat() * 30);
+        float x, y, z = -10, tilt, disc = 0, since;
+        if (rolls) {
+            float go = Math.min(t, 1.5f);
+            x = 13 - speed * (1 - (float) Math.exp(-1.1f * go)) / 1.1f;
+            float ground = Math.max(floor(e, x, z), Math.max(floor(e, x - 11, z), floor(e, x + 11, z)));
+            float drop = Math.max(ground + 13, 34 - 350 * t * t);
+            disc = (13 - x) / 13;
+            float k = Mth.clamp((t - 1.5f) / .45f, 0, 1);
+            tilt = Mth.HALF_PI * (1 - k * k) + Mth.sin(t * 9) * .08f * (1 - k);
+            y = Mth.lerp(k * k, drop, ground + 2.6f);
+            since = t - 1.95f;
+        } else {
+            float vx = -speed, vy = 120, flight = .45f, rest = 3;
+            for (int i = 0; i < 3; i++) {
+                rest = floor(e, 13 + vx * flight, -10 + side * flight) + 3;
+                float height = Math.max(0, 34 - rest);
+                flight = (vy + (float) Math.sqrt(vy * vy + 1400 * height)) / 700;
+            }
+            float air = Math.min(t, flight);
+            since = t - flight;
+            float after = Math.max(0, since), slide = (1 - (float) Math.exp(-4 * after)) / 4;
+            x = 13 + vx * air + vx * .5f * slide;
+            z = -10 + side * air + side * .5f * slide;
+            tilt = Mth.lerp(air / Math.max(.05f, flight), Mth.HALF_PI, Mth.TWO_PI);
+            y = since < 0 ? 34 + vy * t - 350 * t * t
+                : floor(e, x, z) + 3 + Math.abs(Mth.sin(after * 11)) * 16 * (float) Math.exp(-4 * after);
+        }
+        float wobble = since > 0 ? .5f * (float) Math.exp(-1.8f * since) : 0;
+        float around = since > 0 ? since * 13 + since * since * 5 : 0;
+        b.push();
+        b.move(x, y + 11 * Mth.sin(wobble), z);
+        b.spin(around);
+        b.roll(wobble);
+        b.spin(-around);
+        b.roll(tilt);
+        b.spin(disc);
         b.shield(color);
         b.pop();
     }
