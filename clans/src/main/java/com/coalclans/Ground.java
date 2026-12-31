@@ -9,12 +9,15 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 final class Ground {
     static double top(Level level, double x, double y, double z) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-        for (int by = (int) Math.floor(y + 1.3); by >= (int) Math.floor(y) - 5; by--) {
+        for (int by = (int) Math.floor(y + 1.05); by >= (int) Math.floor(y) - 24; by--) {
             p.set((int) Math.floor(x), by, (int) Math.floor(z));
             VoxelShape shape = level.getBlockState(p).getCollisionShape(level, p);
-            if (!shape.isEmpty()) return by + shape.max(Direction.Axis.Y);
+            if (shape.isEmpty()) continue;
+            double top = by + shape.max(Direction.Axis.Y);
+            // стіни вищі за один блок не є опорою
+            if (top <= y + 1.05) return top;
         }
-        return y;
+        return y - 24;
     }
 
     private Ground() {}

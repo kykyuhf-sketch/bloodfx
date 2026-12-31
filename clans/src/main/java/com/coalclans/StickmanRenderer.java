@@ -87,6 +87,9 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         b.bone(step, 0, 3.5f, step * .6f + 4, 11, 3.5f, 4.2f, c);
         b.bone(step * .6f + 4, 11, 3.5f, 0, hip, 2, 4.2f, c);
         b.bone(0, hip, 0, sh, 42 - bob, 0, 5.2f, c);
+        b.box(-step - 2, 0, -6, -step + 5, 3, -1, c);
+        b.box(step - 2, 0, 1, step + 5, 3, 6, c);
+        b.ball(sh, 40 - bob, 0, 3.8f, c);
 
         if (kind == Kind.MAGE) {
             int robe = team == 0 ? 0x3A2352 : 0x5A1420;
@@ -123,6 +126,8 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         float ex = (sh + hx) / 2 - 2, ey = (39 + hy) / 2 - 5;
         b.bone(sh, 39 - bob, 3, ex, ey, 7, 4, c);
         b.bone(ex, ey, 7, hx, hy, 6, 4, c);
+        b.ball(hx, hy, 6, 2.9f, c);
+        b.ball(-10, 24, -8, 2.9f, c);
         if (weapon != null) {
             b.push();
             b.move(hx, hy, 6);
@@ -156,7 +161,9 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         double unit = e.kind().scale / 32.0, yaw = Math.toRadians(e.corpseYaw());
         double wx = e.getX() + (-Math.sin(yaw) * x - Math.cos(yaw) * z) * unit;
         double wz = e.getZ() + (Math.cos(yaw) * x - Math.sin(yaw) * z) * unit;
-        return (float) ((Ground.top(e.level(), wx, e.getY(), wz) - e.getY()) / unit);
+        float drop = (float) ((Ground.top(e.level(), wx, e.getY(), wz) - e.getY()) / unit);
+        float t = e.deathTime / 20f;
+        return Math.max(drop, -200 * t * t - 4);
     }
 
     private void corpse(Brush b, Stickman e, float t) {
@@ -257,6 +264,7 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
     /** кінцівка: дуга з "коліном" або "ліктем", як у грі */
     private static void limb(Brush b, float ax, float ay, float az, float bx, float by, float bz, float bend, int color) {
         b.curve(ax, ay, az, (ax + bx) / 2 + bend, (ay + by) / 2 - (Math.abs(ay - by) < 6 ? 0 : 3), (az + bz) / 2, bx, by, bz, 4.2f, color);
+        b.ball(bx, by, bz, 2.9f, color);
     }
 
     /** зброя випадає з руки й лягає плазом: висота рахується по всій її довжині */

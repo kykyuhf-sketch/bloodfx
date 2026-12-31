@@ -36,7 +36,7 @@ final class WarScreen extends Screen {
         shop = false;
         if (minecraft == null || minecraft.level == null || minecraft.player == null) return;
         for (Entity e : minecraft.level.entitiesForRendering()) {
-            if (e instanceof Statue s && s.team() == 0 && minecraft.player.getUUID().equals(s.owner())) statue = s;
+            if (e instanceof Statue s && s.isAlive() && s.team() == 0 && minecraft.player.getUUID().equals(s.owner())) statue = s;
             if (e instanceof Merchant && e.distanceToSqr(minecraft.player) < 8 * 8) shop = true;
         }
     }

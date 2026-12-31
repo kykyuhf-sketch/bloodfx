@@ -6,6 +6,9 @@ import com.mojang.math.Axis;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.PickaxeItem;
@@ -57,6 +60,53 @@ final class ClientSetup {
             }
         }
 
+        /** від першої особи: рука стікмана з мечем, луком або порожня */
+        @SubscribeEvent
+        public static void hand(RenderHandEvent event) {
+            Minecraft mc = Minecraft.getInstance();
+            Player p = mc.player;
+            if (p == null || event.getHand() != InteractionHand.MAIN_HAND || !Blood.FIGHTERS.contains(p.getUUID()) || p.isInvisible()) return;
+            ItemStack stack = event.getItemStack();
+            boolean bow = stack.getItem() instanceof BowItem, sword = stack.getItem() instanceof SwordItem;
+            if (!bow && !sword && !stack.isEmpty()) return;
+            event.setCanceled(true);
+            float swing = Mth.sin(Mth.sqrt(event.getSwingProgress()) * Mth.PI);
+            float pull = bow && p.isUsingItem() ? Math.min(1, (p.getTicksUsingItem() + event.getPartialTick()) / 20f) : 0;
+            PoseStack pose = event.getPoseStack();
+            pose.pushPose();
+            pose.translate(0.46 - 0.3 * swing - 0.2 * pull, -0.46 - 0.6 * event.getEquipProgress() + 0.08 * swing + 0.1 * pull,
+                -0.85 - 0.15 * swing);
+            pose.mulPose(Axis.XP.rotationDegrees(-55 * swing));
+            pose.mulPose(Axis.YP.rotationDegrees(bow ? 96 : 104));
+            pose.scale(1 / 70f, 1 / 70f, 1 / 70f);
+            Brush b = new Brush(pose, event.getMultiBufferSource(), event.getPackedLight());
+            int skin = 0x15191D;
+            b.bone(-30, -26, 14, -13, -15, 6, 6, skin);
+            b.bone(-13, -15, 6, 2, -2, 0, 5.4f, skin);
+            b.ball(2, -2, 0, 4.2f, skin);
+            b.cube(-9, -11.5f, 4.2f, 5, 6.6f, 6.6f, 0x3A86D8);
+            b.push();
+            b.move(2, -2, 0);
+            if (sword) {
+                b.turn(1.15f);
+                b.weapon(Kind.SWORD);
+            } else if (bow) {
+                b.weapon(Kind.BOW);
+                float back = 1 - 22 * pull;
+                b.bone(1, 18, 0, back, 0, 0, .7f, 0xEEEEEE);
+                b.bone(back, 0, 0, 1, -18, 0, .7f, 0xEEEEEE);
+                if (pull > 0) {
+                    b.push();
+                    b.move(back + 34, 0, 0);
+                    b.spin(Mth.PI);
+                    b.arrow(34);
+                    b.pop();
+                }
+            }
+            b.pop();
+            pose.popPose();
+        }
+
         /** під час битви гравець виглядає як стікмен свого війська */
         @SubscribeEvent
         public static void player(RenderPlayerEvent.Pre event) {
@@ -78,7 +128,7 @@ final class ClientSetup {
             StickmanRenderer.figure(b, Kind.SWORD, weapon, 0x15191D, 0, p.tickCount + partial,
                 p.walkAnimation.speed(partial) > 0.08f, p.walkAnimation.position(partial) * 1.3f, swing);
             // синя пов'язка, щоб вирізнятися серед своїх
-            b.cube(2, 55, 0, 15.5f, 3.5f, 15.5f, 0x3A86D8);
+            b.cube(2, 54.5f, 0, 16.6f, 3.4f, 16.6f, 0x3A86D8);
             if (p.getOffhandItem().getItem() instanceof ShieldItem) {
                 b.push();
                 b.move(13, 34, -8);

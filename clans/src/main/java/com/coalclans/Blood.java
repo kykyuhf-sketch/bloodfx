@@ -7,6 +7,11 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -54,9 +59,10 @@ final class Blood {
         time++;
         FIGHTERS.clear();
         for (var e : world.entitiesForRendering()) {
-            if (e instanceof Statue s && s.team() == 0 && s.owner() != null) FIGHTERS.add(s.owner());
+            if (e instanceof Statue s && s.isAlive() && s.team() == 0 && s.owner() != null) FIGHTERS.add(s.owner());
         }
         for (var e : world.entitiesForRendering()) {
+            if (e instanceof Statue s) chips(s);
             boolean fighter = e instanceof Stickman || e instanceof Player p && FIGHTERS.contains(p.getUUID());
             if (!fighter) continue;
             LivingEntity living = (LivingEntity) e;
@@ -95,6 +101,19 @@ final class Blood {
         }
         while (STAINS.size() > 900) STAINS.remove(0);
         STAINS.removeIf(s -> time - s.born() > 900);
+    }
+
+    /** удар по статуї вибиває крихти каменю */
+    private static void chips(Statue s) {
+        int last = HURT.getOrDefault(s, 0);
+        HURT.put(s, s.hurtTime);
+        if (s.hurtTime <= last) return;
+        var stone = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState());
+        for (int i = 0; i < 24; i++) {
+            world.addParticle(stone, s.getX() + R.nextGaussian() * 0.4, s.getY() + 1 + R.nextDouble() * 3,
+                s.getZ() + R.nextGaussian() * 0.4, R.nextGaussian() * 0.1, 0.1, R.nextGaussian() * 0.1);
+        }
+        world.playLocalSound(s.getX(), s.getY() + 2, s.getZ(), SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 1, 0.7f, false);
     }
 
     static void spray(double x, double y, double z, double vx, double vz, int count) {

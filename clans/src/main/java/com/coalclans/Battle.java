@@ -138,6 +138,15 @@ final class Battle {
         return out;
     }
 
+    /** прибрати уламки статуй від минулих битв */
+    private static void rubble(ServerLevel level, ServerPlayer player) {
+        List<Statue> found = new ArrayList<>();
+        for (var e : level.getAllEntities()) {
+            if (e instanceof Statue s && !s.isAlive() && player.getUUID().equals(s.owner())) found.add(s);
+        }
+        found.forEach(Statue::discard);
+    }
+
     private static List<Stickman> units(ServerLevel level, Statue own) {
         List<Stickman> out = new ArrayList<>();
         for (var e : level.getAllEntities()) {
@@ -214,6 +223,7 @@ final class Battle {
         if (action == START) {
             clear(level, mine);
             sweep(level, player, true);
+            rubble(level, player);
             removeMerchants(level, player);
             float yaw = Math.round(player.getYRot() / 90f) * 90f;
             Vec3 ahead = Vec3.directionFromRotation(0, yaw);
@@ -246,6 +256,7 @@ final class Battle {
         if (action == STOP) {
             clear(level, mine);
             sweep(level, player, true);
+            rubble(level, player);
             removeMerchants(level, player);
             disarm(player);
             say(player, "§7Битву прибрано.");

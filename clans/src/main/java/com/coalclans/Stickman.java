@@ -418,6 +418,7 @@ public class Stickman extends PathfinderMob {
     @Override
     protected void tickDeath() {
         deathTime++;
-        // тіло лежить, доки битву не приберуть
+        // тіло лежить, доки битву не приберуть; на сервері воно теж падає
+        if (!level().isClientSide && isNoGravity() && !guard()) setNoGravity(false);
     }
 }

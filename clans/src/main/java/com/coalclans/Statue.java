@@ -85,6 +85,14 @@ public class Statue extends Mob {
     void setOrder(int order) { entityData.set(ORDER, order); }
 
     @Override
+    protected void tickDeath() {
+        deathTime++;
+    }
+
+    @Override
+    public boolean isPickable() { return isAlive() && super.isPickable(); }
+
+    @Override
     public boolean removeWhenFarAway(double distance) { return false; }
 
     @Override

@@ -68,7 +68,11 @@ final class Brush {
         push();
         move(x0, y0, z0);
         pose.mulPose(new org.joml.Quaternionf().rotationTo(1, 0, 0, dx / len, dy / len, dz / len));
-        box(-w * 0.35f, -w / 2, -w / 2, len + w * 0.35f, w / 2, w / 2, color);
+        // два бруски під 45° дають майже круглий переріз
+        float r = w * 0.47f;
+        box(-w * 0.25f, -r, -r, len + w * 0.25f, r, r, color);
+        roll((float) (Math.PI / 4));
+        box(-w * 0.25f, -r, -r, len + w * 0.25f, r, r, color);
         pop();
     }
 
@@ -93,10 +97,21 @@ final class Brush {
         box(-r * 0.75f, y0 + 0.02f, -r * 0.75f, r * 0.75f, y1 - 0.02f, r * 0.75f, color);
     }
 
+    /** куля з п'яти шарів */
+    void ball(float x, float y, float z, float r, int color) {
+        float[] levels = {-1f, -0.78f, -0.4f, 0.4f, 0.78f, 1f};
+        float[] widths = {0.45f, 0.78f, 0.98f, 0.78f, 0.45f};
+        for (int i = 0; i < widths.length; i++) {
+            float w = r * widths[i], narrow = w * 0.6f;
+            box(x - w, y + r * levels[i], z - narrow, x + w, y + r * levels[i + 1], z + narrow, color);
+            box(x - narrow, y + r * levels[i], z - w, x + narrow, y + r * levels[i + 1], z + w, color);
+        }
+    }
+
     // ---------- голови ----------
 
     void head(Kind kind, int body) {
-        cube(0, 0, 0, 14, 15, 14, body);
+        ball(0, 0, 0, 8.2f, body);
         switch (kind) {
             case MINER -> {
                 cube(0, 8, 0, 16, 6, 16, 0xD9A520);
@@ -134,6 +149,15 @@ final class Brush {
                 cube(8.3f, 1, 3, 1, 3, 3, 0x111111);
                 cube(8.3f, 1, -3, 1, 3, 3, 0x111111);
                 cube(8.3f, -4, 0, 1, 1.4f, 8, 0x111111);
+            }
+            case SWORD -> {
+                cube(0, 3.5f, 0, 15.6f, 2.6f, 15.6f, 0x8D949C);
+                bone(-7, 3.5f, 0, -14, -1, 3, 1.6f, 0x8D949C);
+            }
+            case BOW -> {
+                cube(-1, 6.5f, 0, 14, 4, 14, 0x3E5E2A);
+                cube(1, 4.5f, 0, 17, 1.4f, 15, 0x33501F);
+                bone(-3, 8, 6, -13, 16, 8, 1.8f, 0xC0392B);
             }
             default -> {}
         }
