@@ -5,6 +5,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -25,8 +26,10 @@ final class Shooting {
     static void shoot(LivingEntity shooter, Vec3 aim, GunItem gun, float damage, double spread) {
         if (!(shooter.level() instanceof ServerLevel level)) return;
         RandomSource random = shooter.getRandom();
-        level.playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(), SoundEvents.FIREWORK_ROCKET_BLAST,
-                SoundSource.PLAYERS, 2f, gun.scope ? 0.5f : gun.auto ? 1.3f : 0.9f);
+        SoundEvent shot = gun.scope ? BreachLine.SHOT_SNIPER.get() : gun.pellets > 1 ? BreachLine.SHOT_SHOTGUN.get()
+                : gun.delay >= 4 ? BreachLine.SHOT_PISTOL.get() : BreachLine.SHOT_RIFLE.get();
+        level.playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(), shot,
+                SoundSource.PLAYERS, 2f, 0.95f + random.nextFloat() * 0.1f);
         Vec3 from = shooter.getEyePosition();
         for (int n = 0; n < gun.pellets; n++) {
             Vec3 dir = aim.add(random.nextGaussian() * spread, random.nextGaussian() * spread,

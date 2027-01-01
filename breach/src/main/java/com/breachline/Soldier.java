@@ -1,5 +1,6 @@
 package com.breachline;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -27,6 +28,9 @@ import net.minecraft.world.phys.Vec3;
 public final class Soldier extends Monster implements RangedAttackMob {
     private static final EntityDataAccessor<Integer> TEAM =
             SynchedEntityData.defineId(Soldier.class, EntityDataSerializers.INT);
+
+    /** Куди йти, коли немає ворога (точка бомби). */
+    BlockPos goal;
 
     public Soldier(EntityType<? extends Soldier> type, Level level) {
         super(type, level);
@@ -77,11 +81,26 @@ public final class Soldier extends Monster implements RangedAttackMob {
     @Override
     public void aiStep() {
         super.aiStep();
-        // без цілі боти йдуть до центру арени, щоб не стояти по кутах
-        if (!level().isClientSide && getTarget() == null && tickCount % 40 == 0 && Match.center() != null) {
+        if (level().isClientSide || isDeadOrDying() || getTarget() != null || tickCount % 20 != 0) return;
+        if (goal != null) {
+            getNavigation().moveTo(goal.getX() + 0.5, goal.getY(), goal.getZ() + 0.5, 1.0);
+        } else if (Match.center() != null && tickCount % 40 == 0) {
             Vec3 c = Vec3.atBottomCenterOf(Match.center());
             getNavigation().moveTo(c.x + random.nextInt(17) - 8, c.y + 1, c.z + random.nextInt(17) - 8, 1.0);
         }
+    }
+
+    /** Зброя випадає з рук. */
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        if (level().isClientSide) return;
+        ItemStack weapon = getMainHandItem();
+        if (!weapon.isEmpty()) {
+            spawnAtLocation(weapon.copy(), 1f);
+            setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        }
+        Match.killed(this, source.getEntity());
     }
 
     @Override

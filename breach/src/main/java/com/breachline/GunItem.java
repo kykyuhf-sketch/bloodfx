@@ -2,7 +2,6 @@ package com.breachline;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -49,7 +48,8 @@ public final class GunItem extends Item {
         stack.getOrCreateTag().putInt("ammo", mag);
         player.getCooldowns().addCooldown(this, reload);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.CROSSBOW_LOADING_END, SoundSource.PLAYERS, 1f, 1.2f);
+                BreachLine.RELOAD.get(), SoundSource.PLAYERS, 1f, 1f);
+        stack.getOrCreateTag().putLong("reloadEnd", player.level().getGameTime() + reload);
         player.displayClientMessage(Component.literal("Перезарядка..."), true);
     }
 

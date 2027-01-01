@@ -1,5 +1,8 @@
 package com.breachline;
 
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -22,6 +25,24 @@ public final class BreachLine {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ID);
 
+    private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
+    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ID);
+
+    static final RegistryObject<Block> CHARGE = BLOCKS.register("charge", ChargeBlock::new);
+
+    static final RegistryObject<SoundEvent> SHOT_PISTOL = sound("shot_pistol");
+    static final RegistryObject<SoundEvent> SHOT_RIFLE = sound("shot_rifle");
+    static final RegistryObject<SoundEvent> SHOT_SHOTGUN = sound("shot_shotgun");
+    static final RegistryObject<SoundEvent> SHOT_SNIPER = sound("shot_sniper");
+    static final RegistryObject<SoundEvent> RELOAD = sound("reload");
+    static final RegistryObject<SoundEvent> BEEP = sound("beep");
+    static final RegistryObject<SoundEvent> PLANTED = sound("planted");
+    static final RegistryObject<SoundEvent> DEFUSED = sound("defused");
+
+    private static RegistryObject<SoundEvent> sound(String name) {
+        return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(ID, name)));
+    }
+
     // урон, затримка (тіки), набої, перезарядка (тіки), розкид, дробинок, черга, приціл
     static final RegistryObject<Item> P9 = gun("p9", 6f, 4, 15, 30, 0.012, 1, false, false);
     static final RegistryObject<Item> HORNET = gun("hornet", 4f, 2, 30, 40, 0.035, 1, true, false);
@@ -40,6 +61,10 @@ public final class BreachLine {
             () -> EntityType.Builder.<Grenade>of(Grenade::new, MobCategory.MISC)
                     .sized(0.25f, 0.25f).clientTrackingRange(8).updateInterval(10).build("grenade"));
 
+    static java.util.Collection<RegistryObject<Item>> items() {
+        return ITEMS.getEntries();
+    }
+
     private static RegistryObject<Item> gun(String name, float damage, int delay, int mag, int reload,
                                             double spread, int pellets, boolean auto, boolean scope) {
         return ITEMS.register(name, () -> new GunItem(damage, delay, mag, reload, spread, pellets, auto, scope));
@@ -49,6 +74,8 @@ public final class BreachLine {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         ITEMS.register(bus);
         ENTITIES.register(bus);
+        BLOCKS.register(bus);
+        SOUNDS.register(bus);
         bus.addListener(this::attributes);
         bus.addListener(this::tabs);
         Net.register();

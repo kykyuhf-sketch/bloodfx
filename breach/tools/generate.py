@@ -10,7 +10,8 @@ def png(w, h, px):
 
 # палітра: 16 кольорів клітинками 4x4
 C = dict(dark=(35,36,40), mid=(75,77,82), wood=(115,75,42), steel=(190,195,205), glove=(28,28,30),
-         pad=(160,20,30), sleeve=(60,70,50), green=(60,90,45), lens=(70,170,230), sand=(185,155,105))
+         pad=(160,20,30), sleeve=(60,70,50), green=(60,90,45), lens=(70,170,230), sand=(185,155,105),
+         ruby=(150,20,35), azure=(30,120,190), crimson=(130,15,25), forest=(70,90,50), neon=(0,230,255))
 names = list(C)
 def pal(x, y):
     i = y // 4 * 4 + x // 4
@@ -46,11 +47,68 @@ DISPLAY = {
  "gui": {"rotation": [20,-90,0], "translation": [0,0,0], "scale": [.55,.55,.55]},
  "ground": {"translation": [0,2,0], "scale": [.4,.4,.4]},
 }
+SKINS = [None, 'sand', 'ruby', 'azure']
+GLOVES = [('glove','pad'), ('crimson','dark'), ('forest','sand'), ('dark','neon')]
+PAINT = {'mid', 'green', 'wood', 'steel', 'sand'}
+def recolor(element, new):
+    i = names.index(new); u, v = i % 4 * 4, i // 4 * 4
+    face = {"uv": [u + 1, v + 1, u + 3, v + 3], "texture": "#p"}
+    return {**element, "faces": {f: face for f in element['faces']}}
+def color_of(element):
+    u, v = element['faces']['north']['uv'][:2]
+    return names[(v - 1) // 4 * 4 + (u - 1) // 4]
+TEX = {"p": "breachline:item/palette", "particle": "breachline:item/palette"}
 for name, elements in G.items():
     for e in elements:
         assert all(-16 <= v <= 32 for v in e['from'] + e['to']), name
-    write(f'models/item/{name}.json', {"textures": {"p": "breachline:item/palette", "particle": "breachline:item/palette"},
-                                       "elements": elements, "display": DISPLAY})
+    overrides = []
+    for si, skin_color in enumerate(SKINS):
+        for gi, (main, accent) in enumerate(GLOVES):
+            if si == 0 and gi == 0: continue
+            out = []
+            for e in elements:
+                c = color_of(e)
+                # рукавички: 'glove' і 'pad' є лише на руках
+                if c == 'glove': e = recolor(e, main)
+                elif c == 'pad': e = recolor(e, accent)
+                elif c in PAINT and skin_color: e = recolor(e, skin_color)
+                out.append(e)
+            n = si * 4 + gi
+            write(f'models/item/{name}_{n}.json', {"textures": TEX, "elements": out, "display": DISPLAY})
+            overrides.append({"predicate": {"breachline:look": n / 100}, "model": f"breachline:item/{name}_{n}"})
+    write(f'models/item/{name}.json', {"textures": TEX, "elements": elements, "display": DISPLAY, "overrides": overrides})
+
+# бомба
+bomb = [cube(8,2,8,10,4,8,'dark'), cube(6,4.4,8,3,.8,5,'crimson'), cube(10.5,4.4,8,3,.8,3,'neon'), cube(8,4.8,5,8,.4,.6,'pad')]
+write('models/block/charge.json', {"textures": TEX, "elements": bomb})
+write('blockstates/charge.json', {"variants": {"": {"model": "breachline:block/charge"}}})
+
+# власні синтезовані звуки
+import math, subprocess, wave, tempfile
+def sound(name, seconds, fn):
+    rnd = random.Random(name); rate = 44100; low = [0.0]
+    def noise(k):
+        low[0] += k * (rnd.uniform(-1, 1) - low[0]); return low[0]
+    data = b''.join(struct.pack('<h', int(30000 * max(-1, min(1, fn(i / rate, noise))))) for i in range(int(rate * seconds)))
+    wav = os.path.join(tempfile.mkdtemp(), 'a.wav')
+    with wave.open(wav, 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(data)
+    os.makedirs(os.path.join(R, 'sounds'), exist_ok=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-c:a', 'libvorbis', os.path.join(R, 'sounds', name + '.ogg')], check=True)
+def gun(k, decay, thump, gain):
+    return lambda t, n: gain * math.exp(-t * decay) * (n(k) * 2.2 + 0.6 * math.sin(2 * math.pi * thump * t * math.exp(-t * 6)))
+sound('shot_pistol', .3, gun(.6, 22, 160, .8))
+sound('shot_rifle', .28, gun(.45, 20, 110, .9))
+sound('shot_shotgun', .6, gun(.25, 9, 70, 1.2))
+sound('shot_sniper', .9, gun(.35, 6, 55, 1.2))
+def clicks(t, n):
+    return sum(math.exp(-(t - s) * 90) * n(.8) for s in (0.05, 0.45, 0.9) if t >= s)
+sound('reload', 1.1, clicks)
+sound('beep', .1, lambda t, n: .5 * math.sin(2 * math.pi * 1900 * t))
+sound('planted', .7, lambda t, n: .5 * math.sin(2 * math.pi * (500 if int(t * 8) % 2 else 800) * t))
+sound('defused', .6, lambda t, n: .5 * math.sin(2 * math.pi * (600 + int(t * 6) * 150) * t))
+write('sounds.json', {k: {"sounds": ["breachline:" + k]} for k in
+      ['shot_pistol','shot_rifle','shot_shotgun','shot_sniper','reload','beep','planted','defused']})
 
 def skin(name, uniform, accent):
     rnd = random.Random(name)
@@ -72,5 +130,5 @@ items = dict(p9='Пістолет П-9', hornet='ПП «Шершень»', falco
              needle='Снайперка «Голка»', knife='Ніж «Ікло»', frag='Осколкова граната')
 lang = {f'item.breachline.{k}': v for k, v in items.items()}
 lang.update({'entity.breachline.soldier': 'Боєць', 'entity.breachline.grenade': 'Граната',
-             'key.breachline.reload': 'Перезарядка', 'key.categories.breachline': 'Breach Line'})
+             'key.breachline.reload': 'Перезарядка', 'key.breachline.shop': 'Магазин', 'block.breachline.charge': 'Заряд', 'key.categories.breachline': 'Breach Line'})
 write('lang/uk_ua.json', lang); write('lang/en_us.json', lang)

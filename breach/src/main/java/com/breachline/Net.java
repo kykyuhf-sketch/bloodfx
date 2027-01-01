@@ -7,9 +7,9 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 final class Net {
-    static final int FIRE = 0, SCOPED_FIRE = 1, RELOAD = 2;
+    static final int FIRE = 0, SCOPED_FIRE = 1, RELOAD = 2, BUY = 3, SKIN = 4, GLOVE = 5;
 
-    record Action(int type) {
+    record Action(int type, int arg) {
     }
 
     static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -17,12 +17,25 @@ final class Net {
 
     static void register() {
         CHANNEL.registerMessage(0, Action.class,
-                (message, buffer) -> buffer.writeByte(message.type()),
-                buffer -> new Action(buffer.readByte()),
+                (message, buffer) -> {
+                    buffer.writeByte(message.type());
+                    buffer.writeByte(message.arg());
+                },
+                buffer -> new Action(buffer.readByte(), buffer.readByte()),
                 (message, context) -> {
                     context.get().enqueueWork(() -> {
                         ServerPlayer player = context.get().getSender();
                         if (player == null) return;
+                        if (message.type() == BUY) {
+                            Match.buy(player, message.arg());
+                            return;
+                        }
+                        if (message.type() == SKIN || message.type() == GLOVE) {
+                            if (message.arg() < 0 || message.arg() > 3) return;
+                            player.getPersistentData().putInt(message.type() == SKIN ? "breach_skin" : "breach_glove", message.arg());
+                            Match.style(player);
+                            return;
+                        }
                         ItemStack stack = player.getMainHandItem();
                         if (!(stack.getItem() instanceof GunItem gun)) return;
                         if (message.type() == RELOAD) gun.reload(player, stack);

@@ -1,5 +1,7 @@
 package com.breachline;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -19,6 +21,24 @@ public final class SoldierRenderer extends HumanoidMobRenderer<Soldier, Humanoid
         return soldier.team() == 0 ? SHADOW : GUARD;
     }
 
+    /** Тіло падає з прискоренням: назад, вперед або на бік. */
+    @Override
+    protected void setupRotations(Soldier s, PoseStack pose, float age, float yaw, float partial) {
+        if (s.deathTime <= 0) {
+            super.setupRotations(s, pose, age, yaw, partial);
+            return;
+        }
+        float t = Math.min(1f, (s.deathTime + partial) / 14f);
+        t *= t;
+        pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
+        pose.translate(0, 0.15f * t, 0);
+        switch (Math.floorMod(s.getId(), 3)) {
+            case 0 -> pose.mulPose(Axis.XP.rotationDegrees(90f * t));
+            case 1 -> pose.mulPose(Axis.XP.rotationDegrees(-90f * t));
+            default -> pose.mulPose(Axis.ZP.rotationDegrees(90f * t));
+        }
+    }
+
     /** Після смерті кінцівки розкидаються по-різному в кожного тіла. */
     private static final class Ragdoll extends HumanoidModel<Soldier> {
         Ragdoll(net.minecraft.client.model.geom.ModelPart root) {
@@ -27,6 +47,8 @@ public final class SoldierRenderer extends HumanoidMobRenderer<Soldier, Humanoid
 
         @Override
         public void setupAnim(Soldier s, float swing, float amount, float age, float yaw, float pitch) {
+            rightArmPose = !s.isDeadOrDying() && s.getMainHandItem().getItem() instanceof GunItem
+                    ? HumanoidModel.ArmPose.BOW_AND_ARROW : HumanoidModel.ArmPose.EMPTY;
             super.setupAnim(s, swing, amount, age, yaw, pitch);
             if (!s.isDeadOrDying()) return;
             float t = Math.min(1f, s.deathTime / 12f);
