@@ -108,6 +108,7 @@ public final class Match {
         if (bomb != null) level.setBlock(bomb, Blocks.AIR.defaultBlockState(), 3);
         bomb = null;
         bots.clear();
+        Splats.clear(level);
     }
 
     private static void round() {
@@ -124,7 +125,6 @@ public final class Match {
         // хто вижив, той зберігає зброю
         if (down) {
             owner.getInventory().clearContent();
-            give(new ItemStack(BreachLine.P9.get()));
             give(new ItemStack(BreachLine.KNIFE.get()));
         }
         down = false;
@@ -135,7 +135,7 @@ public final class Match {
         for (int i = 0; i < 4; i++) spawn(GUARD, -8 + i * 5, 20);
         for (int i = 0; i < 5; i++) spawn(SHADOW, -10 + i * 5, -20);
         owner.setExperienceLevels(money);
-        say("Раунд! Варта " + score[GUARD] + " : " + score[SHADOW] + " Тінь. B - магазин (20 с). Захищай червоні точки!");
+        say("Раунд! Варта " + score[GUARD] + " : " + score[SHADOW] + " Тінь. B - купуй зброю, у тебе 8 секунд! Захищай червоні точки.");
     }
 
     private static void spawn(int team, int x, int z) {
@@ -147,6 +147,7 @@ public final class Match {
         weapon.getOrCreateTag().putInt("skin", level.random.nextInt(4));
         soldier.equip(team, weapon);
         if (team == SHADOW) soldier.goal = site;
+        soldier.setNoAi(true);
         level.addFreshEntity(soldier);
         bots.add(soldier);
     }
@@ -161,6 +162,7 @@ public final class Match {
             if (id == null || !id.getNamespace().equals(BreachLine.ID)) continue;
             stack.getOrCreateTag().putInt("skin", skin);
             stack.getOrCreateTag().putInt("glove", glove);
+            stack.getOrCreateTag().remove("dropped");
         }
     }
 
@@ -170,8 +172,8 @@ public final class Match {
             return;
         }
         Item[] goods = {BreachLine.HORNET.get(), BreachLine.RAM.get(), BreachLine.FALCON.get(),
-            BreachLine.NEEDLE.get(), BreachLine.FRAG.get()};
-        int[] prices = {1200, 1800, 2700, 4750, 300};
+            BreachLine.NEEDLE.get(), BreachLine.FRAG.get(), BreachLine.P9.get()};
+        int[] prices = {1200, 1800, 2700, 4750, 300, 200};
         if (index < 0 || index >= goods.length) return;
         if (money < prices[index]) {
             player.displayClientMessage(Component.literal("Не вистачає грошей"), true);
@@ -262,6 +264,10 @@ public final class Match {
         }
         time++;
         style(owner);
+        if (time == 16) {
+            for (Soldier s : bots) s.setNoAi(false);
+            say("Вперед!");
+        }
         int guards = down ? 0 : 1, shadows = 0;
         Soldier carrier = null;
         for (Soldier s : bots) {
@@ -274,7 +280,7 @@ public final class Match {
             }
         }
         if (bomb == null) {
-            plant(carrier);
+            if (time > 16) plant(carrier);
             if (shadows == 0) win(GUARD, "Тінь знищено.");
             else if (guards == 0) win(SHADOW, "Варту знищено.");
             else if (time >= 240) win(GUARD, "Час вийшов.");

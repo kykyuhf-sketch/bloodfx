@@ -76,6 +76,12 @@ for name, elements in G.items():
             n = si * 4 + gi
             write(f'models/item/{name}_{n}.json', {"textures": TEX, "elements": out, "display": DISPLAY})
             overrides.append({"predicate": {"breachline:look": n / 100}, "model": f"breachline:item/{name}_{n}"})
+    for si, skin_color in enumerate(SKINS):
+        out = [recolor(e, skin_color) if skin_color and color_of(e) in PAINT else e
+               for e in elements if color_of(e) not in ('glove', 'pad', 'sleeve')]
+        n = 16 + si
+        write(f'models/item/{name}_{n}.json', {"textures": TEX, "elements": out, "display": DISPLAY})
+        overrides.append({"predicate": {"breachline:look": n / 100}, "model": f"breachline:item/{name}_{n}"})
     write(f'models/item/{name}.json', {"textures": TEX, "elements": elements, "display": DISPLAY, "overrides": overrides})
 
 # бомба
@@ -132,3 +138,30 @@ lang = {f'item.breachline.{k}': v for k, v in items.items()}
 lang.update({'entity.breachline.soldier': 'Боєць', 'entity.breachline.grenade': 'Граната',
              'key.breachline.reload': 'Перезарядка', 'key.breachline.shop': 'Магазин', 'block.breachline.charge': 'Заряд', 'key.categories.breachline': 'Breach Line'})
 write('lang/uk_ua.json', lang); write('lang/en_us.json', lang)
+
+# плями крові: 0-2 бризки, 3 калюжа
+def splat(v):
+    rnd = random.Random(v * 31 + 5)
+    if v < 3:
+        dots = [(8 + rnd.uniform(-1, 1), 8 + rnd.uniform(-1, 1), 3.2)] + \
+               [(rnd.uniform(1, 15), rnd.uniform(1, 15), rnd.uniform(.6, 1.7)) for _ in range(11)]
+    else:
+        dots = [(8, 8, 6.6)] + [(8 + rnd.uniform(-4, 4), 8 + rnd.uniform(-4, 4), rnd.uniform(2, 3.8)) for _ in range(7)]
+    def px(x, y):
+        if any((x + .5 - a) ** 2 + (y + .5 - b) ** 2 <= r * r for a, b, r in dots):
+            s = rnd.randint(-12, 12)
+            return (105 + s, 0, 4, 255)
+        return (0, 0, 0, 0)
+    return png(16, 16, px)
+variants = {}
+turn = {'up': {}, 'down': {'x': 180}, 'north': {'x': 90}, 'east': {'x': 90, 'y': 90},
+        'south': {'x': 90, 'y': 180}, 'west': {'x': 90, 'y': 270}}
+for v in range(4):
+    write(f'textures/block/splat{v}.png', splat(v))
+    write(f'models/block/splat{v}.json', {"render_type": "minecraft:cutout",
+        "textures": {"s": f"breachline:block/splat{v}", "particle": f"breachline:block/splat{v}"},
+        "elements": [{"from": [0, 0.1, 0], "to": [16, 0.1, 16],
+                      "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#s"}}}]})
+    for face, rot in turn.items():
+        variants[f'facing={face},variant={v}'] = {"model": f"breachline:block/splat{v}", **rot}
+write('blockstates/splat.json', {"variants": variants})

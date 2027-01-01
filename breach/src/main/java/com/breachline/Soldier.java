@@ -3,6 +3,7 @@ package com.breachline;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.damagesource.DamageSource;
@@ -31,6 +32,8 @@ public final class Soldier extends Monster implements RangedAttackMob {
 
     /** Куди йти, коли немає ворога (точка бомби). */
     BlockPos goal;
+    /** Лише на клієнті: скільки тіків падає тіло. */
+    int corpseTicks;
 
     public Soldier(EntityType<? extends Soldier> type, Level level) {
         super(type, level);
@@ -56,6 +59,7 @@ public final class Soldier extends Monster implements RangedAttackMob {
 
     void equip(int team, ItemStack weapon) {
         entityData.set(TEAM, team);
+        weapon.getOrCreateTag().putBoolean("dropped", true); // у руках бота модель без рук від першої особи
         setItemSlot(EquipmentSlot.MAINHAND, weapon);
         setDropChance(EquipmentSlot.MAINHAND, 0f);
     }
@@ -100,6 +104,7 @@ public final class Soldier extends Monster implements RangedAttackMob {
             spawnAtLocation(weapon.copy(), 1f);
             setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         }
+        Splats.pool((ServerLevel) level(), this);
         Match.killed(this, source.getEntity());
     }
 

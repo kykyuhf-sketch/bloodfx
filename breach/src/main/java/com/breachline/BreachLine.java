@@ -29,6 +29,7 @@ public final class BreachLine {
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ID);
 
     static final RegistryObject<Block> CHARGE = BLOCKS.register("charge", ChargeBlock::new);
+    static final RegistryObject<Block> SPLAT = BLOCKS.register("splat", SplatBlock::new);
 
     static final RegistryObject<SoundEvent> SHOT_PISTOL = sound("shot_pistol");
     static final RegistryObject<SoundEvent> SHOT_RIFLE = sound("shot_rifle");

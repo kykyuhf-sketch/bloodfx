@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -21,14 +22,28 @@ public final class SoldierRenderer extends HumanoidMobRenderer<Soldier, Humanoid
         return soldier.team() == 0 ? SHADOW : GUARD;
     }
 
+    /** Vanilla фарбує мертвих у червоне, тому на час малювання ховаємо лічильник смерті. */
+    @Override
+    public void render(Soldier s, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        int death = s.deathTime, hurt = s.hurtTime;
+        s.corpseTicks = death;
+        if (s.isDeadOrDying()) {
+            s.deathTime = 0;
+            s.hurtTime = 0;
+        }
+        super.render(s, yaw, partial, pose, buffers, light);
+        s.deathTime = death;
+        s.hurtTime = hurt;
+    }
+
     /** Тіло падає з прискоренням: назад, вперед або на бік. */
     @Override
     protected void setupRotations(Soldier s, PoseStack pose, float age, float yaw, float partial) {
-        if (s.deathTime <= 0) {
+        if (s.corpseTicks <= 0) {
             super.setupRotations(s, pose, age, yaw, partial);
             return;
         }
-        float t = Math.min(1f, (s.deathTime + partial) / 14f);
+        float t = Math.min(1f, (s.corpseTicks + partial) / 14f);
         t *= t;
         pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
         pose.translate(0, 0.15f * t, 0);
@@ -51,7 +66,7 @@ public final class SoldierRenderer extends HumanoidMobRenderer<Soldier, Humanoid
                     ? HumanoidModel.ArmPose.BOW_AND_ARROW : HumanoidModel.ArmPose.EMPTY;
             super.setupAnim(s, swing, amount, age, yaw, pitch);
             if (!s.isDeadOrDying()) return;
-            float t = Math.min(1f, s.deathTime / 12f);
+            float t = Math.min(1f, s.corpseTicks / 12f);
             java.util.Random r = new java.util.Random(s.getId());
             rightArm.xRot = (r.nextFloat() * 3f - 2f) * t;
             rightArm.zRot = (0.3f + r.nextFloat() * 1.4f) * t;

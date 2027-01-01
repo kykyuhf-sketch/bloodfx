@@ -76,6 +76,7 @@ final class Shooting {
         level.sendParticles(BLOOD, point.x, point.y, point.z, head ? 40 : 14, 0.15, 0.15, 0.15, 0.05);
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
                 point.x, point.y, point.z, head ? 30 : 8, 0.1, 0.1, 0.1, 0.15);
+        Splats.spray(level, point, dir, head, shooter);
         if (shooter instanceof ServerPlayer player)
             player.playNotifySound(SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 0.6f, head ? 1.6f : 1f);
     }

@@ -113,13 +113,15 @@ public final class Client {
                 for (RegistryObject<Item> item : BreachLine.items())
                     ItemProperties.register(item.get(), new ResourceLocation(BreachLine.ID, "look"), (stack, level, entity, seed) ->
                             stack.getTag() == null ? 0f
-                                    : (stack.getTag().getInt("skin") * 4 + stack.getTag().getInt("glove")) / 100f);
+                                    : (stack.getTag().getBoolean("dropped") ? 16 + stack.getTag().getInt("skin")
+                                    : stack.getTag().getInt("skin") * 4 + stack.getTag().getInt("glove")) / 100f);
             });
         }
 
         @SubscribeEvent
         public static void renderers(net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
             event.registerEntityRenderer(BreachLine.SOLDIER.get(), SoldierRenderer::new);
+            event.registerEntityRenderer(net.minecraft.world.entity.EntityType.ITEM, DroppedRenderer::new);
             event.registerEntityRenderer(BreachLine.GRENADE.get(),
                     net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         }

@@ -1,0 +1,1 @@
+{"render_type": "minecraft:cutout", "textures": {"s": "breachline:block/splat0", "particle": "breachline:block/splat0"}, "elements": [{"from": [0, 0.1, 0], "to": [16, 0.1, 16], "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#s"}}}]}

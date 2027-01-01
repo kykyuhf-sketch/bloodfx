@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 public final class ShopScreen extends Screen {
     private static final String[] GOODS = {
         "ПП «Шершень» $1200", "Дробовик «Таран» $1800", "Гвинтівка «Сокіл» $2700",
-        "Снайперка «Голка» $4750", "Граната $300"};
+        "Снайперка «Голка» $4750", "Граната $300", "Пістолет П-9 $200"};
     private static final String[] SKINS = {"Заводський", "Пісок", "Рубін", "Лазур"};
     private static final String[] GLOVES = {"Чорні", "Багряні", "Лісові", "Неонові"};
 
