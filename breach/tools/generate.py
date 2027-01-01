@@ -165,3 +165,13 @@ for v in range(4):
     for face, rot in turn.items():
         variants[f'facing={face},variant={v}'] = {"model": f"breachline:block/splat{v}", **rot}
 write('blockstates/splat.json', {"variants": variants})
+
+def glove(color, accent):
+    def px(x, y):
+        right = (40 <= x < 56 and 28 <= y < 32) or (48 <= x < 52 and 16 <= y < 20)
+        left = (32 <= x < 48 and 60 <= y < 64) or (40 <= x < 44 and 48 <= y < 52)
+        if not (right or left): return (0, 0, 0, 0)
+        return (*C[accent if y in (28, 60) else color], 255)
+    return png(64, 64, px)
+for i, (main, accent) in enumerate(GLOVES):
+    write(f'textures/entity/glove{i}.png', glove(main, accent))

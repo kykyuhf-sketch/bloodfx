@@ -32,8 +32,8 @@ public final class Soldier extends Monster implements RangedAttackMob {
 
     /** Куди йти, коли немає ворога (точка бомби). */
     BlockPos goal;
-    /** Лише на клієнті: скільки тіків падає тіло. */
-    int corpseTicks;
+    /** Лише на клієнті: тіло вже замінене на ragdoll. */
+    boolean ragdolled;
 
     public Soldier(EntityType<? extends Soldier> type, Level level) {
         super(type, level);
