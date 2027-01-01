@@ -140,6 +140,7 @@ final class Battle {
 
     /** прибрати уламки статуй від минулих битв */
     private static void rubble(ServerLevel level, ServerPlayer player) {
+        Net.reset(player);
         List<Statue> found = new ArrayList<>();
         for (var e : level.getAllEntities()) {
             if (e instanceof Statue s && !s.isAlive() && player.getUUID().equals(s.owner())) found.add(s);

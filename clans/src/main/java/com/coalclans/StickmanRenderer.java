@@ -28,12 +28,23 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         if (e.hidden()) return;
         boolean dead = e.deathTime > 0 || e.isDeadOrDying();
         float facing = dead ? e.corpseYaw() : Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot);
+        Ragdoll.Body doll = null;
         pose.pushPose();
+        if (dead) {
+            float t = (e.deathTime + partial) / 20f;
+            doll = Ragdoll.BODIES.computeIfAbsent(e, Ragdoll::create);
+            doll.body().advance(e.level(), t);
+            doll.weapon().advance(e.level(), t);
+            // тіло рахується від місця смерті, а не від того, куди зсунувся хітбокс
+            pose.translate(doll.body().ox - Mth.lerp(partial, e.xOld, e.getX()), doll.body().oy - Mth.lerp(partial, e.yOld, e.getY()),
+                doll.body().oz - Mth.lerp(partial, e.zOld, e.getZ()));
+            facing = doll.body().yaw;
+        }
         pose.mulPose(Axis.YP.rotationDegrees(-facing - 90));
         float unit = e.kind().scale / 32f;
         pose.scale(unit, unit, unit);
         Brush b = new Brush(pose, buffers, light);
-        if (dead) corpse(b, e, (e.deathTime + partial) / 20f);
+        if (dead) corpse(b, e, doll, (e.deathTime + partial) / 20f);
         else alive(b, e, partial);
         pose.popPose();
         if (!dead && !e.guard()) healthBar(e, pose, buffers);
@@ -209,182 +220,119 @@ final class StickmanRenderer extends EntityRenderer<Stickman> {
         return Math.max(drop, -200 * t * t - 4);
     }
 
-    private void corpse(Brush b, Stickman e, float t) {
+    private static void link(Brush b, float[] a, float[] c, float w, int color) {
+        b.bone(a[0], a[1], a[2], c[0], c[1], c[2], w, color);
+    }
+
+    /** повертає локальну вісь "вгору" вздовж напрямку від a до c і переносить початок у a */
+    private static org.joml.Quaternionf frame(Brush b, float[] a, float[] c) {
+        org.joml.Vector3f d = new org.joml.Vector3f(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+        if (d.lengthSquared() < .001f) d.set(0, 1, 0);
+        org.joml.Quaternionf q = new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(0, 1, 0), d.normalize());
+        b.move(a[0], a[1], a[2]);
+        b.pose.mulPose(q);
+        return q;
+    }
+
+    private void corpse(Brush b, Stickman e, Ragdoll.Body doll, float t) {
         Kind kind = e.kind();
         Random r = new Random(e.seed() * 31L + 7);
-        int cause = e.deathCause(), poseId = e.deathPose();
+        int cause = e.deathCause();
         int c = cause == Stickman.BURN ? 0x3A2A20 : skin(e);
-        float big = kind == Kind.GIANT ? .35f : 1;
-        float[] v = Poses.sample(poseId, t);
-
-        // відліт тіла назад (від того, хто вбив)
-        float push = 0, lift = 0, flip = 0;
-        if (cause == Stickman.ARROW || cause == Stickman.SMASH) {
-            float power = cause == Stickman.SMASH ? 1.5f : 1;
-            float vx = (230 + r.nextFloat() * 130) * power * big, vy = (210 + r.nextFloat() * 120) * power * big;
-            float air = 2 * vy / 900f;
-            if (t < air) {
-                push = vx * t;
-                lift = vy * t - 450 * t * t;
-                flip = Mth.sin(Mth.PI * t / air) * .9f;
-            } else {
-                push = vx * air + vx * .6f * (1 - (float) Math.exp(-5 * (t - air))) / 5;
-            }
-        } else if (poseId == Poses.BACK) {
-            push = 55 * Poses.ease(Math.min(1, t / 1.1f));
-        }
+        boolean giant = kind == Kind.GIANT;
+        float[][] v = new float[11][];
+        for (int i = 0; i < v.length; i++) v[i] = doll.body().at(i);
+        float[] neck = v[Ragdoll.NECK], hips = v[Ragdoll.PELVIS];
 
         // калюжа росте під тілом
-        float pool = Math.min(14 + r.nextFloat() * 14, Math.max(0, t - .4f) * 7);
+        float pool = Math.min(16 + r.nextFloat() * 14, Math.max(0, t - .5f) * 6);
         if (pool > 1) {
             b.push();
-            b.move(v[4] - push, floor(e, v[4] - push, 0), 0);
-            b.disc(pool * 1.2f, .25f, .7f, 0x3A0101);
-            b.disc(pool * .7f, .3f, .9f, 0x560404);
+            b.move(hips[0], floor(e, hips[0], hips[2]), hips[2]);
+            b.disc(pool * 1.3f, .25f, .7f, 0x3A0101);
+            b.disc(pool * .75f, .3f, .9f, 0x560404);
+            b.move(pool * .7f, 0, pool * .5f);
+            b.disc(pool * .45f, .2f, .8f, 0x4A0202);
             b.pop();
         }
 
-        dropWeapon(b, e, kind, r, t);
-        if (kind == Kind.SPEAR) dropShield(b, e, e.team() == 0 ? 0x2C4F70 : 0x7D1C16, r, t);
-
+        // зброя
+        float[] a = doll.weapon().at(0), z = doll.weapon().at(1);
+        org.joml.Vector3f dir = new org.joml.Vector3f(z[0] - a[0], z[1] - a[1], z[2] - a[2]).normalize();
         b.push();
-        b.move(-push, lift, 0);
-        if (flip != 0) {
-            b.move(0, 20, 0);
-            b.turn(flip);
-            b.move(0, -20, 0);
-        }
-        // кожна частина тіла лягає на свій блок
-        float settle = Math.min(1, t);
-        for (int j = 0; j < 14; j += 2) v[j + 1] += floor(e, v[j] - push, 0) * settle;
-        boolean giant = kind == Kind.GIANT;
-        float thick = giant ? 8 : 4.2f;
-        // товсті кінцівки не тонуть у блоці
-        if (giant) for (int j = 0; j < 14; j += 2) v[j + 1] += 3 * settle;
-        float hdx = v[0], hdy = v[1], nx = v[2], ny = v[3], px = v[4], py = v[5];
-        float spread = Math.min(1, t) * 5;
-        // ноги з колінами
-        limb(b, px, py, -2, v[10], v[11], -3.5f - spread, 6, thick, c);
-        limb(b, px, py, 2, v[12], v[13], 3.5f + spread, 6, thick, c);
-        b.bone(px, py, 0, nx, ny, 0, giant ? 15 : 5.4f, c);
-        if (kind == Kind.MAGE) {
-            int robe = e.team() == 0 ? 0x3A2A58 : 0x6A1824;
-            b.bone(px, py + 2, 0, nx, ny + 2, 0, 12, robe);
-            b.bone(px, py + 2, 0, (px + v[10]) / 2, (py + v[11]) / 2 + 2, 0, 15, robe);
-        }
-        limb(b, nx, ny, -3, v[6], v[7], -6 - spread * 1.6f, -6, thick, c);
-        limb(b, nx, ny, 3, v[8], v[9], 6 + spread * 1.6f, -6, thick, c);
-
-        if (e.headOff()) {
-            float roll = Math.min(1, t / .8f);
-            float x = hdx - 60 * roll;
-            float rest = floor(e, x - push, 0) + (kind == Kind.GIANT ? 11 : 8);
-            float y = hdy + (rest - hdy) * roll * roll + Mth.sin(roll * Mth.PI) * 30;
-            b.push();
-            b.move(x, y, roll * (r.nextFloat() * 24 - 12));
-            b.turn(roll * Mth.TWO_PI);
-            b.head(kind, c);
-            b.pop();
-            b.cube(nx, ny + 1, 0, 4, 2, 4, 0x7A0404);
-        } else {
-            b.push();
-            b.move(hdx, Math.max(floor(e, hdx - push, 0) + 7, hdy), 0);
-            b.turn((float) Math.atan2(hdy - ny, hdx - nx) - Mth.HALF_PI);
-            b.head(kind, c);
-            if (cause == Stickman.ARROW) {
-                b.push();
-                b.move(5, 1, 0);
-                b.arrow(24);
-                b.pop();
-                b.cube(7.4f, 1, 0, 1, 4, 4, 0xAA0000);
-            }
-            b.pop();
-        }
-        float turn = (float) Math.atan2(ny - py, nx - px) - Mth.HALF_PI;
-        if (kind == Kind.BOW) {
-            // сагайдак лишається на спині й лягає разом із тілом
-            float qx = px + (nx - px) * .62f - 7 * Mth.cos(turn), qy = py + (ny - py) * .62f - 7 * Mth.sin(turn);
-            b.push();
-            b.move(qx, Math.max(qy, floor(e, qx - push, -8) + 4.5f), -3 - 6 * settle);
-            b.turn(turn + .35f);
-            quiverBox(b);
-            b.pop();
-        }
-        for (int i = 0; i < e.arrows(); i++) {
-            float q = r.nextFloat();
-            b.push();
-            b.move(px + (nx - px) * q, py + (ny - py) * q, r.nextFloat() * 6 - 3);
-            b.turn(turn);
-            b.arrow(15);
-            b.pop();
-        }
-        b.pop();
-    }
-
-    /** кінцівка: дуга з "коліном" або "ліктем", як у грі */
-    private static void limb(Brush b, float ax, float ay, float az, float bx, float by, float bz, float bend, float w, int color) {
-        b.curve(ax, ay, az, (ax + bx) / 2 + bend, (ay + by) / 2 - (Math.abs(ay - by) < 6 ? 0 : 3), (az + bz) / 2, bx, by, bz, w, color);
-        b.ball(bx, by, bz, w * .7f, color);
-    }
-
-    /**
-     * Політ кинутої речі: гравітація, відскоки, тертя й тремтіння після удару.
-     * Річ витягнута вздовж своєї осі x від from до to. Повертає {x, y, z, нахил, поворот}.
-     */
-    private static float[] toss(Stickman e, float t, float x, float y, float z, float vx, float vy, float vz,
-                                float angle, float va, float turnSpeed, float from, float to, float thick) {
-        float yaw = 0, step = .025f, hit = -1;
-        for (float s = 0; s < Math.min(t, 4); s += step) {
-            vy -= 700 * step;
-            x += vx * step;
-            y += vy * step;
-            z += vz * step;
-            angle += va * step;
-            yaw += turnSpeed * step;
-            if (vy > 0 || y > 70) continue;
-            float cos = Mth.cos(angle), sin = Mth.sin(angle), ax = cos * Mth.cos(yaw), az = -cos * Mth.sin(yaw);
-            float ground = Math.max(floor(e, x + ax * from, z + az * from), floor(e, x + ax * to, z + az * to));
-            ground = Math.max(ground, floor(e, x, z));
-            float rest = ground + thick - Math.min(0, Math.min(sin * from, sin * to));
-            if (y >= rest) continue;
-            if (hit < 0) hit = s;
-            y = rest;
-            vy = -vy * .42f;
-            vx *= .62f;
-            vz *= .62f;
-            va *= -.45f;
-            turnSpeed *= .6f;
-            if (vy < 40) {
-                angle = Math.round(angle / Mth.PI) * Mth.PI;
-                y = ground + thick;
-                break;
-            }
-        }
-        if (hit >= 0) {
-            float since = t - hit;
-            angle += Mth.sin(since * 24) * .22f * (float) Math.exp(-5 * since);
-        }
-        return new float[] {x, y, z, angle, yaw};
-    }
-
-    /** зброя випадає з руки, перевертається, відскакує й лягає плазом */
-    private static void dropWeapon(Brush b, Stickman e, Kind kind, Random r, float t) {
-        float vx = -(30 + r.nextFloat() * 80), vy = 130 + r.nextFloat() * 90, vz = 15 + r.nextFloat() * 50;
-        float va = 5 + r.nextFloat() * 6, turn = r.nextFloat() * 8 - 4;
-        float thick = switch (kind) { case GIANT -> 12; case MAGE -> 5; case SPEAR -> 3.5f; default -> 3; };
-        float from = switch (kind) { case SPEAR -> -22; case MAGE -> -16; case SWORD -> -10; case BOW -> 1; default -> -5; };
-        float to = switch (kind) { case SPEAR -> 57; case GIANT -> 50; case MAGE -> 43; case SWORD -> 38; case BOW -> 12; default -> 23; };
-        // важка зброя летить ближче
-        if (kind == Kind.GIANT) { vy *= .7f; va *= .5f; turn *= .4f; }
-        float[] v = toss(e, t, 14, 32, 9, vx, vy, vz, 0, va, turn, from, to, thick);
-        b.push();
-        b.move(v[0], v[1], v[2]);
-        b.spin(v[4]);
-        b.turn(v[3]);
+        b.move(a[0], a[1], a[2]);
+        b.pose.mulPose(new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(1, 0, 0), dir));
+        b.move(Ragdoll.grip(kind), 0, 0);
         b.roll(Mth.HALF_PI * Math.min(1, t / .45f));
         b.weapon(kind);
         if (kind == Kind.BOW) b.bone(1, 18, 0, 1, -18, 0, .7f, 0xEEEEEE);
         b.pop();
+        if (kind == Kind.SPEAR) dropShield(b, e, e.team() == 0 ? 0x2C4F70 : 0x7D1C16, r, t);
+
+        // ноги та руки
+        float leg = giant ? 8.5f : 4.2f, arm = giant ? 8 : 4;
+        link(b, hips, v[Ragdoll.KNEE_L], leg, c);
+        link(b, v[Ragdoll.KNEE_L], v[Ragdoll.FOOT_L], leg, c);
+        link(b, hips, v[Ragdoll.KNEE_R], leg, c);
+        link(b, v[Ragdoll.KNEE_R], v[Ragdoll.FOOT_R], leg, c);
+        link(b, neck, v[Ragdoll.ELBOW_B], arm, c);
+        link(b, v[Ragdoll.ELBOW_B], v[Ragdoll.HAND_B], arm, c);
+        link(b, neck, v[Ragdoll.ELBOW_F], arm, c);
+        link(b, v[Ragdoll.ELBOW_F], v[Ragdoll.HAND_F], arm, c);
+        for (int i : new int[] {Ragdoll.HAND_B, Ragdoll.HAND_F, Ragdoll.FOOT_L, Ragdoll.FOOT_R}) {
+            b.ball(v[i][0], v[i][1], v[i][2], giant ? 5.5f : 2.9f, c);
+        }
+        link(b, hips, neck, giant ? 16 : 5.4f, c);
+        if (kind == Kind.MAGE) {
+            int robe = e.team() == 0 ? 0x3A2A58 : 0x6A1824;
+            link(b, hips, neck, 12, robe);
+            link(b, hips, new float[] {(hips[0] + v[Ragdoll.KNEE_L][0]) / 2, (hips[1] + v[Ragdoll.KNEE_L][1]) / 2 + 2,
+                (hips[2] + v[Ragdoll.KNEE_L][2]) / 2}, 14, robe);
+        }
+
+        // сагайдак і стріли в тілі
+        b.push();
+        org.joml.Quaternionf torso = frame(b, hips, neck);
+        if (kind == Kind.BOW) {
+            b.push();
+            org.joml.Vector3f at = torso.transform(new org.joml.Vector3f(-7, 12, -3));
+            float lift = Math.max(0, floor(e, hips[0] + at.x, hips[2] + at.z) + 4.5f - (hips[1] + at.y));
+            b.move(-7, 12, -3 - Math.min(9, lift * 1.5f));
+            b.turn(.35f);
+            quiverBox(b);
+            b.pop();
+        }
+        for (int i = 0; i < e.arrows(); i++) {
+            b.push();
+            b.move(0, r.nextFloat() * 20, r.nextFloat() * 6 - 3);
+            b.turn(r.nextFloat() * .5f - .25f);
+            b.arrow(15);
+            b.pop();
+        }
+        b.pop();
+
+        // голова
+        float[] head = v[Ragdoll.HEAD];
+        b.push();
+        if (e.headOff()) {
+            b.move(head[0], head[1], head[2]);
+            b.turn((head[0] - 2) / 8);
+            b.roll(head[2] / 8);
+            b.cube(0, -8, 0, 5, 2, 5, 0x7A0404);
+            b.cube(neck[0] - head[0], neck[1] - head[1], neck[2] - head[2], 1, 1, 1, 0x7A0404);
+        } else {
+            frame(b, head, new float[] {head[0] * 2 - neck[0], head[1] * 2 - neck[1], head[2] * 2 - neck[2]});
+        }
+        b.head(kind, c);
+        if (cause == Stickman.ARROW) {
+            b.push();
+            b.move(5, 1, 0);
+            b.arrow(24);
+            b.pop();
+            b.cube(7.4f, 1, 0, 1, 4, 4, 0xAA0000);
+        }
+        b.pop();
+        if (e.headOff()) b.ball(neck[0], neck[1], neck[2], 3, 0x7A0404);
     }
 
     /**
