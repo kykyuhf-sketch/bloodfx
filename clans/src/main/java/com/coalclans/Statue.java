@@ -30,6 +30,7 @@ public class Statue extends Mob {
     private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(Statue.class, EntityDataSerializers.OPTIONAL_UUID);
 
     private static final EntityDataAccessor<Integer> STYLE = SynchedEntityData.defineId(Statue.class, EntityDataSerializers.INT);
+    static final String[] DESIGNS = {"Воїн", "Король", "Крилатий", "Два клинки"};
     static final int[] COLORS = {0x2C4F70, 0x7D1C16, 0x2E9E55, 0x8E44AD, 0xD99A1E, 0x16A3A3};
 
     UUID enemy;
@@ -72,9 +73,10 @@ public class Statue extends Mob {
         setPersistenceRequired();
     }
 
-    /** тип статуї * 8 + номер кольору */
+    /** вигляд * 64 + тип статуї * 8 + номер кольору */
     void style(int style) { entityData.set(STYLE, style); }
-    Kind statueKind() { return Kind.of(entityData.get(STYLE) / 8); }
+    Kind statueKind() { return Kind.of(entityData.get(STYLE) / 8 % 8); }
+    int design() { return entityData.get(STYLE) / 64 % DESIGNS.length; }
     int color() { return COLORS[Math.floorMod(entityData.get(STYLE) % 8, COLORS.length)]; }
     int team() { return entityData.get(TEAM); }
     int gold() { return entityData.get(GOLD); }

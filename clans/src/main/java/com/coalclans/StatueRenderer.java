@@ -124,7 +124,7 @@ final class StatueRenderer extends EntityRenderer<Statue> {
         }
     }
 
-    private static List<Piece> body(Kind kind, int color) {
+    private static List<Piece> body(Kind kind, int design) {
         List<Piece> out = new ArrayList<>();
         boolean upright = kind == Kind.SPEAR || kind == Kind.MAGE;
         float ex = 11, ey = upright ? 33 : 44, hx = upright ? 14 : 9, hy = upright ? 34 : 57;
@@ -145,7 +145,41 @@ final class StatueRenderer extends EntityRenderer<Statue> {
         bone(out, 2, 40, -5, 5, 36, -5, 4, 1, .92f);
         bone(out, 4, 33, 3, 5, 29, 4, 3.5f, 1, .82f);
         bone(out, 3, 24, -3, 4, 20, -4, 3.5f, 1, .62f);
+        extras(out, design);
         return out;
+    }
+
+    private static final int CROWN = 0xD9B45B, GEM = 0xB3261E;
+
+    /** деталь із власним кольором */
+    private static void part(List<Piece> out, float x0, float y0, float z0, float x1, float y1, float z1, float w, int color, float breakAt) {
+        out.add(new Piece((x0 + x1) / 2 * SCALE, BASE + (y0 + y1) / 2 * SCALE, (z0 + z1) / 2 * SCALE,
+            (x1 - x0) / 2 * SCALE, (y1 - y0) / 2 * SCALE, (z1 - z0) / 2 * SCALE, w * SCALE, color, breakAt));
+    }
+
+    private static void extras(List<Piece> out, int design) {
+        if (design == 1) {
+            // корона: обруч і зубці
+            for (int i = 0; i < 8; i++) {
+                float a = i * Mth.HALF_PI / 2, b = a + Mth.HALF_PI / 2;
+                float x0 = 1 + Mth.cos(a) * 7.5f, z0 = Mth.sin(a) * 7.5f, x1 = 1 + Mth.cos(b) * 7.5f, z1 = Mth.sin(b) * 7.5f;
+                part(out, x0, 59, z0, x1, 59, z1, 3, CROWN, .3f + i * .03f);
+                part(out, x0, 60, z0, x0, 65, z0, 1.8f, i % 2 == 0 ? CROWN : GEM, .32f + i * .03f);
+            }
+            // кам'яна королівська мантія
+            for (int i = -2; i <= 2; i++) {
+                part(out, -3, 40, i * 3.2f, -14, 5, i * 6f, 4, i % 2 == 0 ? DARK : STONE, .78f - Math.abs(i) * .18f);
+            }
+        } else if (design == 2) {
+            for (int s = -1; s <= 1; s += 2) {
+                part(out, -3, 38, s * 4, -10, 52, s * 18, 4.5f, STONE, .3f);
+                part(out, -10, 52, s * 18, -12, 60, s * 32, 3.5f, LIGHT, .6f);
+                for (int i = 0; i < 5; i++) {
+                    float k = i / 4f, x = -6 - 6 * k, y = 45 + 15 * k, z = s * (11 + 21 * k);
+                    part(out, x, y, z, x - 3, y - 20 + 5 * k, z + s * 4, 2.8f, i % 2 == 0 ? LIGHT : DARK, .9f - i * .09f);
+                }
+            }
+        }
     }
 
     /** вісім шматків, на які розколюється голова */
@@ -167,7 +201,7 @@ final class StatueRenderer extends EntityRenderer<Statue> {
             times = new HashMap<>();
             broken.put(e, times);
         }
-        List<Piece> pieces = body(kind, color);
+        List<Piece> pieces = body(kind, e.design());
         List<Piece> head = skull();
         int index = 0;
         for (Piece p : pieces) piece(b, e, p, index++, part, now, times, first, true);
@@ -186,6 +220,10 @@ final class StatueRenderer extends EntityRenderer<Statue> {
             kind == Kind.BOW ? 0 : upright ? Mth.HALF_PI : 1.25f, kind, color);
         if (kind == Kind.SPEAR) {
             loose(b, e, index, part < .68f, now, times, first, 6 * SCALE, BASE + 28 * SCALE, -11 * SCALE, -Mth.HALF_PI, null, color);
+        }
+        // другий клинок у лівій руці (у списника там щит)
+        if (e.design() == 3 && kind != Kind.SPEAR) {
+            loose(b, e, index + 1, part < .68f, now, times, first, 3 * SCALE, BASE + 24 * SCALE, -7 * SCALE, 1.25f, Kind.SWORD, color);
         }
         // тріщини, поки торс цілий
         if (part < .75f && part >= .2f) {

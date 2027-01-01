@@ -21,7 +21,7 @@ final class WarScreen extends Screen {
     private static final String[] COLOR_NAMES = {"синій", "червоний", "зелений", "фіолетовий", "золотий", "бірюзовий"};
     private static final int CARD_W = 64, CARD_H = 100;
 
-    private static int statueKind = Kind.GIANT.ordinal(), color = 0;
+    private static int statueKind = Kind.GIANT.ordinal(), color = 0, design = 0;
 
     private Statue statue;
     private boolean shop;
@@ -54,13 +54,17 @@ final class WarScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal("Статуя: " + Kind.of(statueKind).title), b -> {
                 statueKind = (statueKind + 1) % CARDS.length;
                 rebuildWidgets();
-            }).bounds(mid - 154, top + CARD_H + 6, 152, 20).build());
+            }).bounds(mid - 154, top + CARD_H + 6, 100, 20).build());
+            addRenderableWidget(Button.builder(Component.literal(Statue.DESIGNS[design]), b -> {
+                design = (design + 1) % Statue.DESIGNS.length;
+                rebuildWidgets();
+            }).bounds(mid - 50, top + CARD_H + 6, 100, 20).build());
             addRenderableWidget(Button.builder(Component.literal("Колір: " + COLOR_NAMES[color]), b -> {
                 color = (color + 1) % COLOR_NAMES.length;
                 rebuildWidgets();
-            }).bounds(mid + 2, top + CARD_H + 6, 152, 20).build());
+            }).bounds(mid + 54, top + CARD_H + 6, 100, 20).build());
             addRenderableWidget(Button.builder(Component.literal("Почати битву"), b -> {
-                Net.CHANNEL.sendToServer(new Net.Press(Battle.START, statueKind * 8 + color));
+                Net.CHANNEL.sendToServer(new Net.Press(Battle.START, design * 64 + statueKind * 8 + color));
                 onClose();
             }).bounds(mid - 100, top + CARD_H + 30, 200, 20).build());
             return;

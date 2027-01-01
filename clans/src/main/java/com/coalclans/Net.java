@@ -18,7 +18,7 @@ final class Net {
     static void register() {
         CHANNEL.registerMessage(0, Press.class,
             (Press m, FriendlyByteBuf buf) -> { buf.writeByte(m.action()); buf.writeByte(m.value()); },
-            buf -> new Press(buf.readByte(), buf.readByte()),
+            buf -> new Press(buf.readByte(), buf.readUnsignedByte()),
             (m, context) -> {
                 ServerPlayer player = context.get().getSender();
                 context.get().enqueueWork(() -> {

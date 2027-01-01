@@ -234,7 +234,7 @@ final class Battle {
             if (ours == null || theirs == null) return;
             ours.style(value);
             int color = (value % 8 + 1 + level.random.nextInt(5)) % 6;
-            theirs.style(level.random.nextInt(6) * 8 + color);
+            theirs.style(level.random.nextInt(Statue.DESIGNS.length) * 64 + level.random.nextInt(6) * 8 + color);
             Merchant mage = CoalClans.MERCHANT.get().create(level);
             if (mage != null) {
                 double mx = x + ahead.x - ahead.z * 4, mz = z + ahead.z + ahead.x * 4;

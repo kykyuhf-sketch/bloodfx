@@ -1,6 +1,10 @@
 package com.coalclans;
 
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.block.Blocks;
+import org.joml.Vector3f;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -48,6 +52,11 @@ public class Stickman extends PathfinderMob {
     int attackStart = -100;
     private int cooldown, swing, dig, summon;
     private LivingEntity victim;
+    /** руна чаклуна: перезарядка, тіки до вибуху, місце */
+    private int spell = 40, charge;
+    private Vec3 spot, blast;
+    private static final int FUSE = 20;
+    private static final double BLAST = 3.0;
 
     public Stickman(EntityType<? extends Stickman> type, Level level) {
         super(type, level);
@@ -202,6 +211,15 @@ public class Stickman extends PathfinderMob {
         if (gap(e) <= reach && (reach < 5 || hasLineOfSight(e))) {
             getNavigation().stop();
             face(e);
+            if (k == Kind.MAGE && spell <= 0) {
+                spot = e.position();
+                charge = FUSE;
+                spell = 160;
+                cooldown = FUSE + 20;
+                level().broadcastEntityEvent(this, (byte) 70);
+                playSound(SoundEvents.EVOKER_PREPARE_ATTACK, 1.2f, 1f);
+                return;
+            }
             if (cooldown <= 0) {
                 cooldown = k.cooldown;
                 swing = ATTACK_TICKS;
@@ -231,6 +249,17 @@ public class Stickman extends PathfinderMob {
             return;
         }
         if (own == null) return;
+        if (spell > 0) spell--;
+        if (charge > 0) {
+            if (own.order() == Statue.CASTLE || own.order() == Statue.RETREAT) {
+                charge = 0;
+            } else {
+                getNavigation().stop();
+                rune();
+                if (--charge == 0) explode();
+                return;
+            }
+        }
         Statue foeStatue = statue(enemyHome);
         Kind k = kind();
         int order = own.order();
@@ -332,6 +361,51 @@ public class Stickman extends PathfinderMob {
         server.sendParticles(ParticleTypes.WITCH, m.getX(), m.getY() + 1, m.getZ(), 20, 0.3, 0.6, 0.3, 0);
     }
 
+    /** круг на землі: зовнішнє кільце та внутрішнє, що стискається до вибуху */
+    private void rune() {
+        if (!(level() instanceof ServerLevel server) || charge % 2 != 0) return;
+        var glow = new DustParticleOptions(new Vector3f(0.65f, 0.15f, 1f), 1.4f);
+        var hot = new DustParticleOptions(new Vector3f(1f, 0.2f, 0.15f), 1.2f);
+        double inner = BLAST * charge / FUSE;
+        for (int i = 0; i < 48; i++) {
+            double a = i * Math.PI / 24, cos = Math.cos(a), sin = Math.sin(a);
+            server.sendParticles(glow, spot.x + cos * BLAST, spot.y + 0.1, spot.z + sin * BLAST, 1, 0, 0, 0, 0);
+            if (i % 2 == 0) server.sendParticles(hot, spot.x + cos * inner, spot.y + 0.15, spot.z + sin * inner, 1, 0, 0, 0, 0);
+        }
+        // п'ятикутна зірка всередині
+        for (int i = 0; i < 5; i++) {
+            double a = i * Math.PI * 4 / 5, b = (i + 1) * Math.PI * 4 / 5;
+            for (int n = 0; n < 10; n++) {
+                double t = n / 10.0;
+                server.sendParticles(glow, spot.x + BLAST * (Math.cos(a) * (1 - t) + Math.cos(b) * t), spot.y + 0.1,
+                    spot.z + BLAST * (Math.sin(a) * (1 - t) + Math.sin(b) * t), 1, 0, 0, 0, 0);
+            }
+        }
+    }
+
+    /** вибух у крузі: вбиває, розкидає тіла й бризкає кров'ю */
+    private void explode() {
+        if (!(level() instanceof ServerLevel server)) return;
+        server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, spot.x, spot.y + 0.5, spot.z, 1, 0, 0, 0, 0);
+        server.sendParticles(ParticleTypes.FLAME, spot.x, spot.y + 0.3, spot.z, 80, 0.4, 0.2, 0.4, 0.25);
+        server.playSound(null, spot.x, spot.y, spot.z, SoundEvents.GENERIC_EXPLODE, getSoundSource(), 1.5f, 1f);
+        var gore = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, new AABB(spot, spot).inflate(BLAST, 3, BLAST),
+                e -> e.isAlive() && hostile(team(), e))) {
+            double dx = e.getX() - spot.x, dz = e.getZ() - spot.z, far = Math.sqrt(dx * dx + dz * dz);
+            if (far > BLAST + e.getBbWidth() / 2) continue;
+            server.sendParticles(gore, e.getX(), e.getY() + e.getBbHeight() / 2, e.getZ(), 60, 0.3, 0.5, 0.3, 0.2);
+            if (e instanceof Stickman s) s.blast = spot;
+            hit(e, damageSources().indirectMagic(this, this), 40);
+            if (e instanceof Stickman s) s.blast = null;
+            if (!(e instanceof Statue) && e.isAlive()) {
+                double away = far < 0.1 ? 0 : 0.9 / far;
+                e.setDeltaMovement(dx * away, 0.65, dz * away);
+                e.hurtMarked = true;
+            }
+        }
+    }
+
     private void hit(LivingEntity e, DamageSource source, float amount) {
         e.invulnerableTime = 0;
         e.hurt(source, amount);
@@ -396,7 +470,7 @@ public class Stickman extends PathfinderMob {
             Entity killer = source.getEntity();
             Kind by = killer instanceof Stickman s ? s.kind() : null;
             int cause = source.getDirectEntity() instanceof AbstractArrow ? ARROW
-                : by == Kind.MAGE ? BURN : by == Kind.GIANT ? SMASH : CUT;
+                : blast != null ? SMASH : by == Kind.MAGE ? BURN : by == Kind.GIANT ? SMASH : CUT;
             int[] cuts = {Poses.BELLY, Poses.SIT, Poses.KNEES, Poses.BACK, Poses.FRONT, Poses.CLUTCH, Poses.CURL, Poses.CRAWL};
             int pose = switch (cause) {
                 case ARROW -> Poses.BACK;
@@ -408,6 +482,8 @@ public class Stickman extends PathfinderMob {
             if (off) pose = Poses.KNEES;
             float yaw = killer == null ? getYRot()
                 : (float) (Mth.atan2(killer.getZ() - getZ(), killer.getX() - getX()) * Mth.RAD_TO_DEG) - 90;
+            // від вибуху тіло летить геть від центру круга
+            if (blast != null) yaw = (float) (Mth.atan2(blast.z - getZ(), blast.x - getX()) * Mth.RAD_TO_DEG) - 90;
             entityData.set(CORPSE_YAW, yaw);
             entityData.set(DEATH, pose | (cause << 4) | ((off ? 1 : 0) << 6) | (random.nextInt(1 << 20) << 7));
         }
