@@ -1,0 +1,75 @@
+package com.breachline;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ComputeFovModifierEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
+
+@Mod.EventBusSubscriber(modid = BreachLine.ID, value = Dist.CLIENT)
+public final class Client {
+    static final KeyMapping RELOAD = new KeyMapping("key.breachline.reload",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.breachline");
+    private static boolean wasDown;
+
+    private static GunItem held() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && mc.player.getMainHandItem().getItem() instanceof GunItem gun ? gun : null;
+    }
+
+    private static boolean scoped() {
+        GunItem gun = held();
+        return gun != null && gun.scope && Minecraft.getInstance().options.keyUse.isDown();
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        GunItem gun = held();
+        boolean down = mc.screen == null && mc.options.keyAttack.isDown();
+        while (RELOAD.consumeClick())
+            if (gun != null) Net.CHANNEL.sendToServer(new Net.Action(Net.RELOAD));
+        if (gun != null && down && (gun.auto || !wasDown) && !mc.player.getCooldowns().isOnCooldown(gun)) {
+            Net.CHANNEL.sendToServer(new Net.Action(scoped() ? Net.SCOPED_FIRE : Net.FIRE));
+            // віддача
+            mc.player.setXRot(mc.player.getXRot() - (gun.scope || gun.pellets > 1 ? 3.5f : 0.7f));
+        }
+        wasDown = down;
+    }
+
+    /** Ліва кнопка зі зброєю стріляє, а не б'є і не ламає блоки. */
+    @SubscribeEvent
+    public static void click(InputEvent.InteractionKeyMappingTriggered event) {
+        if (event.isAttack() && held() != null) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void fov(ComputeFovModifierEvent event) {
+        if (scoped()) event.setNewFovModifier(0.2f);
+    }
+
+    @Mod.EventBusSubscriber(modid = BreachLine.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+    public static final class Setup {
+        @SubscribeEvent
+        public static void keys(RegisterKeyMappingsEvent event) {
+            event.register(RELOAD);
+        }
+
+        @SubscribeEvent
+        public static void renderers(net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+            event.registerEntityRenderer(BreachLine.SOLDIER.get(), SoldierRenderer::new);
+            event.registerEntityRenderer(BreachLine.GRENADE.get(),
+                    net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
+        }
+    }
+}
